@@ -15,6 +15,7 @@ Maintainer: Kuan Liu <kuan.liu@utoronto.ca>
 Description: Implements Bayesian marginal structural models for causal effect estimation with time-varying treatment and confounding.
              It includes an extension to handle informative right censoring. The Bayesian importance sampling weights are estimated using JAGS. See Saarela (2015) <doi:10.1111/biom.12269> for methodological details. 
 License: MIT + file LICENSE
+SystemRequirements: JAGS (https://mcmc-jags.sourceforge.io/)
 URL: https://github.com/Kuan-Liu-Lab/bayesmsm
 BugReports: https://github.com/Kuan-Liu-Lab/bayesmsm/issues
 Depends:

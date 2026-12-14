@@ -34,6 +34,11 @@ Reference paper on Bayesian marginal structural models:
 
 Install using `devtools` package:
 
+Install [JAGS 5](https://sourceforge.net/projects/mcmc-jags/files/) before
+installing the R package. Current versions of `rjags` and `R2jags` require
+JAGS 5. On Windows, choose the JAGS installer matching your R version; the
+Rtools45 build supports R 4.5 and R 4.6.
+
 ```{r echo=TRUE, eval=FALSE}
 ## install.packages("devtools") ## make sure to have devtools installed
 devtools::install_github("Kuan-Liu-Lab/bayesmsm")
@@ -42,6 +47,8 @@ library(bayesmsm)
 
 
 # Dependency
+
+JAGS is an external system dependency, installed separately from the R packages.
 
 This package depends on the following R packages:
 

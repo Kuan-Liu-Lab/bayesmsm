@@ -1,5 +1,10 @@
 # bayesmsm 1.0.1
 
+* Install JAGS 5 before R dependencies in the GitHub Pages workflow, verify the
+  linked JAGS runtime, and run the package tests before building the site.
+  Document JAGS as a system dependency and explain the current installation
+  requirements.
+
 * Correct serial bootstrap sampling so each draw uses its own Dirichlet weights
   and reproduces the parallel results for the same seed.
 * Calculate treatment weights from the probability of the treatment received and

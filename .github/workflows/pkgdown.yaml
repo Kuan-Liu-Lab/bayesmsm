@@ -21,6 +21,8 @@ jobs:
       group: pkgdown-${{ github.event_name != 'pull_request' || github.run_id }}
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      JAGS_VERSION: '5.0.3'
+      JAGS_SHA256: '008af6ef47bc0e4407fc038f25f77dcb8c2fc561f93cd566f0a7411eab5f00a2'
     permissions:
       contents: write
     steps:
@@ -32,10 +34,47 @@ jobs:
         with:
           use-public-rspm: true
 
+      # Ubuntu's jags package is still 4.x, while current rjags needs 5.x.
+      # Install into a separate prefix so later apt installs cannot replace it.
+      - name: Install JAGS 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential gfortran libblas-dev liblapack-dev pkg-config
+
+          archive="${RUNNER_TEMP}/JAGS-${JAGS_VERSION}.tar.gz"
+          prefix="${RUNNER_TEMP}/jags-${JAGS_VERSION}"
+          curl --fail --location --retry 3 \
+            "https://sourceforge.net/projects/mcmc-jags/files/JAGS/5.x/Source/JAGS-${JAGS_VERSION}.tar.gz/download" \
+            --output "$archive"
+          echo "${JAGS_SHA256}  ${archive}" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          cd "${RUNNER_TEMP}/JAGS-${JAGS_VERSION}"
+          ./configure --prefix="$prefix" --libdir="$prefix/lib"
+          make -j2
+          make install
+
+          export PKG_CONFIG_PATH="$prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+          export LD_LIBRARY_PATH="$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          echo "$prefix/bin" >> "$GITHUB_PATH"
+          echo "PKG_CONFIG_PATH=$PKG_CONFIG_PATH" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
+          test "$(pkg-config --modversion jags)" = "$JAGS_VERSION"
+
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
+          cache-version: 5
           extra-packages: any::pkgdown, local::.
           needs: website
+
+      - name: Verify JAGS runtime and run tests
+        run: |
+          print(rjags::jags.version())
+          stopifnot(rjags::jags.version() >= numeric_version("5.0.0"))
+          testthat::test_local(stop_on_failure = TRUE)
+        shell: Rscript {0}
 
       - name: Build site
         run: pkgdown::build_site_github_pages(new_process = FALSE, install = FALSE)
