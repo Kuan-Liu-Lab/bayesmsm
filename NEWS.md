@@ -1,3 +1,21 @@
+# bayesmsm 1.0.1
+
+* Correct serial bootstrap sampling so each draw uses its own Dirichlet weights
+  and reproduces the parallel results for the same seed.
+* Calculate treatment weights from the probability of the treatment received and
+  censoring weights from the probability of remaining uncensored. Align the
+  marginal censoring covariates with JAGS and preserve subject histories when
+  preparing shuffled, monotonically censored data for JAGS.
+* Include the intercept and total exposure in cumulative treatment effects, and
+  report binary average potential outcomes on the probability scale.
+* Preserve subject alignment in `simData()` with right censoring, including
+  continuous outcomes. These fixes change numerical results with censoring.
+* Fix intercept-only treatment models, summaries of cumulative binary models,
+  and data frame or numeric vector input to `plot_ATE()`.
+* Correct examples, return-value documentation, vignettes, and the README.
+  Clarify that weighting formulas require additive numeric columns, with
+  transformations and interactions prepared in the data beforehand.
+
 # bayesmsm 1.0.0
 
 * Initial CRAN submission.

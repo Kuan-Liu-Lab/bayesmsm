@@ -2,14 +2,14 @@
 #'
 #' This function performs Bayesian non-parametric bootstrap to estimate causal
 #' effects in Bayesian marginal structural models. It supports both continuous
-#' (Gaussian) and binary (binomial) outcome variables
+#' (Gaussian) and binary (binomial) outcome variables.
 #'
 #' @param ymodel Model statement for the outcome variable.
-#' @param nvisit Number of visits or time points to simulate.
+#' @param nvisit Number of visits or time points in the outcome model.
 #' @param reference Vector denoting the intervention to be used as the reference across all visits for calculating the risk ratio and risk difference. The default is a vector of all 0's with length nvisit (i.e. never treated).
 #' @param comparator Vector denoting the intervention to be used as the comparator across all visits for calculating the risk ratio and risk difference. The default is a vector of all 1's with length nvisit (i.e. always treated).
 #' @param treatment_effect_type Character string specifying the type of treatment effect to estimate. Options are "sq" for sequential treatment effects, which estimates effects for specific treatment sequences across visits, and "cum" for cumulative treatment effects, which assumes a single cumulative treatment variable representing the total exposure. The default is "sq".
-#' @param family Character string specifying the outcome distribution family. The possible distributions are: "Gaussian" (default) for continuous outcomes, and "binomial" for binary outcomes.
+#' @param family Character string specifying the outcome distribution family. The possible distributions are: "gaussian" (default) for continuous outcomes, and "binomial" for binary outcomes.
 #' @param data Data table containing the variable names in the outcome model.
 #' @param wmean Vector of treatment assignment weights. The default is rep(1, nrow(data)).
 #' @param nboot Integer specifying the number of bootstrap iterations. The default is 1000.
@@ -18,8 +18,14 @@
 #' @param parallel Logical scalar indicating whether to parallelize bootstrapping to multiple cores. The default is TRUE.
 #' @param ncore Integer specifying the number of CPU cores to use in parallel simulation. This argument is required when parallel is set to TRUE, and the default is 4.
 #'
-#' @return It returns an object of class "bayesmsm" that contains the information about the data, model, etc.
-#' An object of class "bayesmsm" is a list containing at least the following components: "mean", the mean of the bootstrap estimates; "sd", the standard deviation of the bootstrap estimates; "quantile", the 95\% quantiles of the bootstrap estimates; "bootdata", a data frame of bootstrapped estimates; "reference", the reference intervention level and "comparator", the comparison intervention level
+#' @return A list containing summaries for the applicable causal estimands:
+#' `RD_mean`, `RR_mean`, and `OR_mean`, with corresponding `*_sd` and
+#' `*_quantile` components for their standard deviations and 95\% credible
+#' intervals. Gaussian outcomes include RD only; cumulative binary models
+#' include OR only. `bootdata` contains the bootstrap estimates and average
+#' potential outcomes for the reference and comparator interventions (on the
+#' probability scale for binary outcomes). `reference` and `comparator` contain
+#' the intervention vectors used in the comparison.
 #'
 #' @importFrom foreach "%dopar%"
 #' @import doParallel
@@ -30,25 +36,25 @@
 #' @export
 #'
 #' @examples
-#' # 1) Specify simple treatment‐assignment models
+#' # 1) Specify simple treatment-assignment models
 #' amodel <- list(
 #'   c("(Intercept)" =  0, "L1_1" =  0.5, "L2_1" = -0.5),
 #'   c("(Intercept)" =  0, "L1_2" =  0.5, "L2_2" = -0.5, "A_prev" = 0.3)
 #' )
-#' # 2) Specify a continuous‐outcome model
+#' # 2) Specify a binary-outcome model
 #' ymodel <- c("(Intercept)" = 0,
 #'             "A1"         = 0.2,
 #'             "A2"         = 0.3,
 #'             "L1_2"       = 0.1,
 #'             "L2_2"       = -0.1)
-#' # 3) Simulate without right‐censoring
+#' # 3) Simulate without right-censoring
 #' testdata <- simData(
 #'   n                = 200,
 #'   n_visits         = 2,
 #'   covariate_counts = c(2, 2),
 #'   amodel           = amodel,
 #'   ymodel           = ymodel,
-#'   y_type           = "continuous",
+#'   y_type           = "binary",
 #'   right_censor     = FALSE,
 #'   seed             = 123)
 #' model <- bayesmsm(ymodel = Y ~ A1 + A2,
@@ -77,9 +83,9 @@ bayesmsm <- function(ymodel,
                      parallel = TRUE,
                      ncore = 4){
 
-  # return error message if the input weight vector has different length comparing to the outcome Y;
+  # Require one weight per row of data.
   if (length(wmean) != nrow(data)) {
-    stop("The length of the weight vector does not match the length of Y.")
+    stop("The length of the weight vector does not match the number of rows in data.")
   }
   # Check treatment_effect_type validity
   if (!treatment_effect_type %in% c("cum", "sq")) {
@@ -205,8 +211,8 @@ bayesmsm <- function(ymodel,
 
       calculate_effect <- function(intervention_levels, variables, param_estimates, treatment_effect_type) {
         if (treatment_effect_type == "cum") {
-          # For cumulative treatment, only consider b1
-          effect <- param_estimates[1] * intervention_levels[1]
+          # Include the intercept and slope for total exposure.
+          effect <- param_estimates[1] + param_estimates[2] * sum(intervention_levels)
         } else {
           # Start with the intercept term
           effect<-effect_intercept<-param_estimates[1]
@@ -261,9 +267,9 @@ bayesmsm <- function(ymodel,
           results.it[1,3] <- NA  # OR not applicable
         }
 
-        # Store the reference and comparator effects
-        results.it[1,4] <- effect_ref
-        results.it[1,5] <- effect_comp
+        # Store the reference and comparator APOs (probability scale for binary outcomes)
+        results.it[1,4] <- if (family == "binomial") expit(effect_ref) else effect_ref
+        results.it[1,5] <- if (family == "binomial") expit(effect_comp) else effect_comp
       } else if (treatment_effect_type == "cum") {
         # Calculate the ATE
         if (family == "binomial") { # Binary outcomes
@@ -277,9 +283,9 @@ bayesmsm <- function(ymodel,
           results.it[1,3] <- NA  # OR not applicable
         }
 
-        # Store the reference and comparator effects
-        results.it[1,4] <- effect_ref
-        results.it[1,5] <- effect_comp
+        # Store the reference and comparator APOs (probability scale for binary outcomes)
+        results.it[1,4] <- if (family == "binomial") expit(effect_ref) else effect_ref
+        results.it[1,5] <- if (family == "binomial") expit(effect_comp) else effect_comp
       }
 
       # combining parallel results;
@@ -368,7 +374,7 @@ bayesmsm <- function(ymodel,
                      fn = wfn,
                      Y = Y,
                      A = A,
-                     weight = alpha[,i] * wmean,
+                     weight = alpha[,j] * wmean,
                      control = list(fnscale = -1),
                      method = optim_method,
                      hessian = FALSE)
@@ -397,6 +403,12 @@ bayesmsm <- function(ymodel,
           bootest_RD[j] <- effect_comparator[j] - effect_reference[j]  # RD
         }
       }
+    }
+
+    # report APOs on the probability scale for binary outcomes
+    if (family == "binomial") {
+      effect_reference <- expit(effect_reference)
+      effect_comparator <- expit(effect_comparator)
     }
 
     #saving output for the non-parallel setting;

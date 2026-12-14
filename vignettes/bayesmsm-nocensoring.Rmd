@@ -55,14 +55,14 @@ if (!requireNamespace("bayesmsm", quietly = TRUE)) {
 
 # Simulated longitudinal observational data without right-censoring
 
-In this vignette, we demonstrate how to simulate a clean longitudinal dataset without censoring using `simData()`. We generate data for **200** individuals observed over **2** visits. At each visit, two normally distributed covariates (`L1_j`, `L2_j`) and a binary treatment assignment (`A_j`) are created. No censoring is applied, so all covariates, treatments, and the final outcome *Y* are fully observed. The outcome *Y* is continuous, generated from a linear model on the covariate and treatment history.
+In this vignette, we demonstrate how to simulate a clean longitudinal dataset without censoring using `simData()`. We generate data for **100** individuals observed over **2** visits. At each visit, two normally distributed covariates (`L1_j`, `L2_j`) and a binary treatment assignment (`A_j`) are created. No censoring is applied, so all covariates, treatments, and the final outcome *Y* are fully observed. The outcome *Y* is binary, generated from a logistic model on the covariate and treatment history.
 
 | Variable        | Description                             |
 | --------------- | --------------------------------------- |
 | `L1_1`, `L2_1`  | Baseline covariates (continuous)        |
 | `L1_2`, `L2_2`  | Time-varying covariates at visit 2      |
 | `A1`, `A2`      | Binary treatments at visits 1 and 2     |
-| `Y`             | Continuous end-of-study outcome         |
+| `Y`             | Binary end-of-study outcome (1 = event) |
 
 ```{r}
 # 1) Define coefficient lists for 2 visits
@@ -101,17 +101,17 @@ head(simdat)
 - Suppose the causal parameter of interest is the average treatment effect between always treated and never treated,
 
 $$
-ATE = E(Y \mid A_1 = 1, A_2 = 1) - E(Y \mid A_1 = 0, A_2 = 0)
+ATE = E(Y^{(1,1)}) - E(Y^{(0,0)})
 $$
 
 # Bayesian treatment effect weight estimation using `bayesweight`
 
 - The following code calls the function `bayesweight` to run JAGS and calculate the weights.
   - Non-parallel computing requires that `n.chains = 1`. Parallel MCMC requires at least 2 chains because computing is running on 1 core per chain, and we recommend using at most 2 chains less than the number of available cores on your computer.
-  - Running this function automatically saves a JAGS model file in the working directory, which the user can check to review the model specifications.
+  - The function returns the JAGS model as `model_string`, which the user can inspect to review the model specifications.
 
 - Parameters Description:
-  - `trtmodel.list`: A list of formulas corresponding to each time point with the time-specific treatment variable on the left hand side and pre-treatment covariates to be balanced on the right hand side. Interactions and functions of covariates are allowed.
+  - `trtmodel.list`: A list of formulas in temporal order with the time-specific treatment variable on the left hand side and additive numeric pre-treatment covariates on the right hand side. Create transformed or interaction columns in the data before specifying these formulas.
   - `data`: The dataset containing all the variables specified in trtmodel.list.
   - `n.chains`: Number of MCMC chains to run. For non-parallel execution, this should be set to 1. For parallel execution, it requires at least 2 chains.
   - `n.iter`: Total number of iterations for each chain (including burn-in).
@@ -133,7 +133,7 @@ weights <- bayesweight(
   seed = 890123,
   parallel = FALSE)
 
-summary(weights)
+summary(weights$weights)
 ```
 
 - It returns a list containing:
@@ -152,7 +152,7 @@ cat(weights$model_string)
 The function `bayesmsm` estimates causal effect of time-varying treatments. It uses subject-specific treatment assignment weights *weights* calculated using `bayesweight`, and performs Bayesian non-parametric bootstrap to estimate the causal parameters.
 
 - Parameters Description:
-  - `ymodel`: A formula representing the outcome model, which can include interactions and functions of covariates.
+  - `ymodel`: A formula representing the marginal outcome model using treatment variables or a cumulative treatment column.
   - `nvisit`: Specifies the number of visits or time points considered in the model.
   - `reference`: The baseline or reference intervention across all visits, typically represented by a vector of zeros indicating no treatment (default is a vector of all zeros).
   - `comparator`: The comparison intervention across all visits, typically represented by a vector of ones indicating full treatment (default is a vector of all ones).
@@ -183,8 +183,8 @@ str(model)
 ```
 
 - It returns a model object which contains:
-  - `mean`, `sd`, `quantile`: the mean, standard deviation and 95% credible interval of the estimated causal effect (ATE). From the above results, the mean of ATE is approximately -3.161, which indicates that the expected outcome for always treated patients is, on average, 3.161 units less than that for never treated patients. 
-  - `bootdata`: a data frame containing the bootstrap samples for the reference effect, comparator effect, and average treatment effect (ATE).
+  - `RD_mean`, `RR_mean`, `OR_mean`: posterior means of the risk difference, risk ratio, and odds ratio for always treated versus never treated. Corresponding `*_sd` and `*_quantile` components give standard deviations and 95% credible intervals. For this binary outcome, the risk difference is a difference in outcome probabilities, the risk ratio compares those probabilities, and the odds ratio compares their odds. These are estimates from the simulated sample; their numerical values depend on the fitted weights and bootstrap draws.
+  - `bootdata`: a data frame containing bootstrap average potential outcomes for the reference and comparator on the probability scale, together with RD, RR, and OR.
   - `reference`, `comparator`: the reference level and comparator level the user chooses to compare. Here the reference level is never treated (0,0), and the comparator level is always treated (1,1).
 
 

@@ -17,11 +17,11 @@ bayesweight_cen(
 )
 }
 \arguments{
-\item{trtmodel.list}{A list of formulas corresponding to each time point with the time-specific treatment variable on the left-hand side and pre-treatment covariates to be balanced on the right-hand side. The formulas must be in temporal order, and must contain all covariates to be balanced at that time point. Interactions and functions of covariates are allowed.}
+\item{trtmodel.list}{A list of formulas corresponding to each time point with the time-specific treatment variable on the left-hand side and pre-treatment covariates to be balanced on the right-hand side. The formulas must be in temporal order, and must contain all covariates to be balanced at that time point. Use additive numeric covariates; create any transformed or interaction columns in `data` before specifying the formulas.}
 
-\item{cenmodel.list}{A list of formulas for the censored data at each time point, with censoring indicators on the left-hand side and covariates on the right-hand side. The formulas must be in temporal order, and must contain all covariates to be balanced at that time point.}
+\item{cenmodel.list}{A list of formulas for the censored data at each time point, with censoring indicators on the left-hand side and additive numeric covariates on the right-hand side. Use 1 for censoring and 0 for remaining uncensored. The formulas must be in temporal order, and must contain all covariates to be balanced at that time point. If fewer censoring models than treatment models are supplied, they correspond to the last visits.}
 
-\item{data}{A data set in the form of a data frame containing the variables in "trtmodel.list" and "cenmodel.list". This must be a wide data set with exactly one row per unit.}
+\item{data}{A data set in the form of a data frame containing the variables in "trtmodel.list" and "cenmodel.list". This must be a wide data set with exactly one row per unit and monotone censoring: measurements after censoring must be `NA`.}
 
 \item{n.chains}{Integer specifying the number of MCMC chains to run. Set to 1 for non-parallel computation. For parallel computation, it is required to use at least 2 chains. The default is 2.}
 
@@ -68,7 +68,7 @@ testdata <- simData(
 weights_cen <- bayesweight_cen(
                 trtmodel.list = list(
                        A1 ~ L1_1 + L2_1,
-                       A2 ~ L2_2 + L2_2 + A1),
+                       A2 ~ L1_2 + L2_2 + A1),
                 cenmodel.list = list(
                 C1 ~ L1_1 + L2_1 + A1,
                 C2 ~ L1_2 + L2_2 + A2),
@@ -79,5 +79,5 @@ weights_cen <- bayesweight_cen(
                 n.thin = 1,
                 seed = 890123,
                 parallel = FALSE)
-summary(weights_cen)
+summary(weights_cen$weights)
 }

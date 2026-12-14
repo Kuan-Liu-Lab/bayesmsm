@@ -17,7 +17,7 @@
 #' @param cmodel List of length `n_visits`. Named numeric vectors for logistic censoring models
 #'   at each visit, regressing `Cj` on covariates and current `Aj`.
 #' @param seed Integer. Optional random seed.
-#' @importFrom stats rnorm rbinom model.matrix
+#' @importFrom stats rnorm rbinom model.frame model.matrix na.pass
 #' @return A `data.frame` with columns `Lk_j`, `Aj`, optional `Cj`, and `Y`.
 #' @export
 simData <- function(n,
@@ -48,12 +48,13 @@ simData <- function(n,
     # treatment model
     dfA <- L
     if (j > 1) dfA$A_prev <- Aj_prev
-    X_A <- model.matrix(~ ., data = dfA)
+    # keep censored rows (as NA) so rows stay aligned with people
+    X_A <- model.matrix(~ ., data = model.frame(~ ., data = dfA, na.action = na.pass))
     coefA <- rep(0, ncol(X_A)); names(coefA) <- colnames(X_A)
     coefA[names(amodel[[j]])] <- amodel[[j]]
     pA <- expit(X_A %*% coefA)
-    A_j <- rbinom(n, 1, pA)
-    A_j[censored] <- NA
+    A_j <- rep(NA_integer_, n)
+    A_j[!censored] <- rbinom(sum(!censored), 1, pA[!censored])
 
     # censoring model (if requested)
     if (right_censor) {
@@ -61,12 +62,12 @@ simData <- function(n,
         stop("Provide cmodel list of length >= n_visits when right_censor=TRUE.")
       }
       dfC <- dfA; dfC$A <- A_j
-      X_C <- model.matrix(~ ., data = dfC)
+      X_C <- model.matrix(~ ., data = model.frame(~ ., data = dfC, na.action = na.pass))
       coefC <- rep(0, ncol(X_C)); names(coefC) <- colnames(X_C)
       coefC[names(cmodel[[j]])] <- cmodel[[j]]
       pC <- expit(X_C %*% coefC)
-      C_j <- rbinom(n, 1, pC)
-      C_j[censored] <- NA
+      C_j <- rep(NA_integer_, n)
+      C_j[!censored] <- rbinom(sum(!censored), 1, pC[!censored])
       censored <- censored | (C_j == 1)
     }
 
@@ -82,16 +83,16 @@ simData <- function(n,
   df <- do.call(cbind, visit_data)
 
   # outcome model
-  X_Y <- model.matrix(~ ., data = df)
+  X_Y <- model.matrix(~ ., data = model.frame(~ ., data = df, na.action = na.pass))
   coefY <- rep(0, ncol(X_Y)); names(coefY) <- colnames(X_Y)
   coefY[names(ymodel)] <- ymodel
-  lpY <- X_Y %*% coefY
+  lpY <- as.vector(X_Y %*% coefY)
+  Y <- rep(NA_real_, n)
   if (y_type == "binary") {
-    Y <- rbinom(n, 1, expit(lpY))
+    Y[!censored] <- rbinom(sum(!censored), 1, expit(lpY[!censored]))
   } else {
-    Y <- lpY + rnorm(n)
+    Y[!censored] <- lpY[!censored] + rnorm(sum(!censored))
   }
-  Y[censored] <- NA
   df$Y <- Y
   return(df)
 }

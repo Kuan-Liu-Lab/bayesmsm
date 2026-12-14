@@ -2,7 +2,7 @@
 #'
 #' This function estimates Bayesian importance sampling weights for time-varying treatment effects using specified models for each treatment time point via JAGS
 #'
-#' @param trtmodel.list A list of formulas corresponding to each time point with the time-specific treatment variable on the left hand side and pre-treatment covariates to be balanced on the right hand side. The formulas must be in temporal order, and must contain all covariates to be balanced at that time point. Interactions and functions of covariates are allowed.
+#' @param trtmodel.list A list of formulas corresponding to each time point with the time-specific treatment variable on the left hand side and pre-treatment covariates to be balanced on the right hand side. The formulas must be in temporal order, and must contain all covariates to be balanced at that time point. Use additive numeric covariates; create any transformed or interaction columns in `data` before specifying the formulas.
 #' @param data A data set in the form of a data frame containing the variables in "trtmodel.list". This must be a wide data set with exactly one row per unit.
 #' @param n.chains Integer specifying the number of MCMC chains to run. Set to 1 for non-parallel computation. For parallel computation, it is required to use at least 2 chains. The default is 2.
 #' @param n.iter Integer specifying the total number of iterations for each chain (including burn-in). The default is 25000.
@@ -23,18 +23,18 @@
 #' @export
 #'
 #' @examples
-#' # 1) Specify simple treatment‐assignment models
+#' # 1) Specify simple treatment-assignment models
 #' amodel <- list(
 #'   c("(Intercept)" =  0, "L1_1" =  0.5, "L2_1" = -0.5),
 #'   c("(Intercept)" =  0, "L1_2" =  0.5, "L2_2" = -0.5, "A_prev" = 0.3)
 #' )
-#' # 2) Specify a continuous‐outcome model
+#' # 2) Specify a continuous-outcome model
 #' ymodel <- c("(Intercept)" = 0,
 #'             "A1"         = 0.2,
 #'             "A2"         = 0.3,
 #'             "L1_2"       = 0.1,
 #'             "L2_2"       = -0.1)
-#' # 3) Simulate without right‐censoring
+#' # 3) Simulate without right-censoring
 #' testdata <- simData(
 #'   n                = 200,
 #'   n_visits         = 2,
@@ -46,7 +46,7 @@
 #'   seed             = 123)
 #' weights <- bayesweight(trtmodel.list = list(
 #'                        A1 ~ L1_1 + L2_1,
-#'                        A2 ~ L2_2 + L2_2 + A1),
+#'                        A2 ~ L1_2 + L2_2 + A1),
 #'                        data = testdata,
 #'                        n.chains = 1,
 #'                        n.iter = 20,
@@ -54,7 +54,7 @@
 #'                        n.thin = 1,
 #'                        seed = 890123,
 #'                        parallel = FALSE)
-#' summary(weights)
+#' summary(weights$weights)
 bayesweight <- function(trtmodel.list,
                         data,
                         n.chains = 2,
@@ -168,10 +168,16 @@ bayesweight <- function(trtmodel.list,
       model_string <- paste0(model_string, ")\n")
     }
 
+    # Use the probability of the treatment received in the exported JAGS weights.
+    observed_probability <- function(response) {
+      sprintf("(p%s[i] * %s[i] + (1 - p%s[i]) * (1 - %s[i]))",
+              response, response, response, response)
+    }
+
     # Close loop and add priors
     model_string <- paste0(model_string, "\n# export quantity in full posterior specification;\n",
-                           "w[i] <- (", paste(sapply(seq_along(var_info), function(x) paste0("p", var_info[[x]]$response, "s[i]")), collapse = "*"),
-                           ")/(", paste(sapply(seq_along(var_info), function(x) paste0("p", var_info[[x]]$response, "[i]")), collapse = "*"), ")\n}\n\n#prior;\n")
+                           "w[i] <- (", paste(vapply(var_info, function(info) observed_probability(paste0(info$response, "s")), character(1)), collapse = "*"),
+                           ")/(", paste(vapply(var_info, function(info) observed_probability(info$response), character(1)), collapse = "*"), ")\n}\n\n#prior;\n")
 
     # Add priors for all parameters
     for (v in seq_along(var_info)) {
@@ -356,16 +362,21 @@ bayesweight <- function(trtmodel.list,
     design_matrix_s <- cbind(1, data[, predictors_s, drop = FALSE])
 
     beta_indices_c <- match(c(sprintf("b%d0", nvisit),
-                              sapply(1:length(predictors_c), function(p) sprintf("b%d%d", nvisit, p))),
+                              sprintf("b%d%d", nvisit, seq_along(predictors_c))),
                             parameter_map) # This produces the correct indices that corresponds to the predictors in the treatment models
 
     beta_indices_s <- match(c(sprintf("bs%d0", nvisit),
                               if (nvisit > 1) sapply(1:(nvisit-1), function(j) sprintf("bs%d%d", nvisit, j))),
                             parameter_map)
 
+    a_obs <- data[[trtmodel[[nvisit]]$response]]  # observed treatment at this visit
+
     for (j in 1:n_posterior) {
-      psc[nvisit, j, ] <- expit(posterior[j, beta_indices_c] %*% t(design_matrix_c))
-      psm[nvisit, j, ] <- expit(posterior[j, beta_indices_s] %*% t(design_matrix_s))
+      p_c <- as.vector(expit(posterior[j, beta_indices_c] %*% t(design_matrix_c)))
+      p_s <- as.vector(expit(posterior[j, beta_indices_s] %*% t(design_matrix_s)))
+      # probability of the treatment actually received: P(A = a_obs)
+      psc[nvisit, j, ] <- ifelse(a_obs == 1, p_c, 1 - p_c)
+      psm[nvisit, j, ] <- ifelse(a_obs == 1, p_s, 1 - p_s)
     }
   }
 

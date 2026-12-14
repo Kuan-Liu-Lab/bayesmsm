@@ -9,8 +9,8 @@
 #'
 calculate_effect <- function(intervention_levels, variables, param_estimates, treatment_effect_type) {
   if (treatment_effect_type == "cum") {
-    # For cumulative treatment, only consider b1
-    effect <- param_estimates[1] * intervention_levels[1]
+    # Include the intercept and slope for total exposure.
+    effect <- param_estimates[1] + param_estimates[2] * sum(intervention_levels)
   } else {
     # Start with the intercept term
     effect<-effect_intercept<-param_estimates[1]

@@ -20,25 +20,25 @@
 #' @export
 #'
 #' @examples
-#' # 1) Specify simple treatment‐assignment models
+#' # 1) Specify simple treatment-assignment models
 #' amodel <- list(
 #'   c("(Intercept)" =  0, "L1_1" =  0.5, "L2_1" = -0.5),
 #'   c("(Intercept)" =  0, "L1_2" =  0.5, "L2_2" = -0.5, "A_prev" = 0.3)
 #' )
-#' # 2) Specify a continuous‐outcome model
+#' # 2) Specify a binary-outcome model
 #' ymodel <- c("(Intercept)" = 0,
 #'             "A1"         = 0.2,
 #'             "A2"         = 0.3,
 #'             "L1_2"       = 0.1,
 #'             "L2_2"       = -0.1)
-#' # 3) Simulate without right‐censoring
+#' # 3) Simulate without right-censoring
 #' testdata <- simData(
 #'   n                = 200,
 #'   n_visits         = 2,
 #'   covariate_counts = c(2, 2),
 #'   amodel           = amodel,
 #'   ymodel           = ymodel,
-#'   y_type           = "continuous",
+#'   y_type           = "binary",
 #'   right_censor     = FALSE,
 #'   seed             = 123)
 #' model <- bayesmsm(ymodel = Y ~ A1 + A2,
@@ -67,8 +67,17 @@ plot_ATE <- function(input,
     if (ATE %in% names(input$bootdata)) {
       ate_values <- unlist(input$bootdata[ATE])
     } else {
-      stop("bootdata within the model object must have an 'ATE' column.")
+      stop(paste0("bootdata within the model object must have a '", ATE, "' column."))
     }
+  } else if (is.data.frame(input)) {
+    if (!ATE %in% names(input)) {
+      stop(paste0("The data frame must have a '", ATE, "' column."))
+    }
+    ate_values <- input[[ATE]]
+  } else if (is.numeric(input)) {
+    ate_values <- input
+  } else {
+    stop("Input must be a bayesmsm model object, a data frame of bootstrap estimates, or a numeric vector.")
   }
 
   # Calculate density and CI

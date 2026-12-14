@@ -15,7 +15,7 @@ test_that("plot_ATE works with no errors", {
                "A2"         = 0.3,
                "L1_2"       = 0.1,
                "L2_2"       = -0.1),
-    y_type       = "continuous",
+    y_type       = "binary",
     right_censor = FALSE,
     seed         = 101
   )
@@ -33,4 +33,19 @@ test_that("plot_ATE works with no errors", {
                     parallel = FALSE)
 
   expect_silent(plot_ATE(model, ATE = "RD"))
+})
+
+test_that("plot_ATE accepts data frames and numeric vectors", {
+  values <- seq(0.1, 0.9, length.out = 20)
+  from_model <- plot_ATE(list(bootdata = data.frame(RR = values)), ATE = "RR")
+  from_frame <- plot_ATE(data.frame(RR = values), ATE = "RR")
+  from_vector <- plot_ATE(values, ATE = "RR")
+  expect_s3_class(from_frame, "ggplot")
+  expect_s3_class(from_vector, "ggplot")
+  expect_equal(from_frame$layers[[1]]$data, from_model$layers[[1]]$data)
+  expect_equal(from_vector$layers[[1]]$data, from_model$layers[[1]]$data)
+  expect_error(plot_ATE(data.frame(RD = values), ATE = "RR"), "'RR' column", fixed = TRUE)
+  expect_error(plot_ATE(list(bootdata = data.frame(RD = values)), ATE = "OR"),
+               "'OR' column", fixed = TRUE)
+  expect_error(plot_ATE("invalid"), "Input must be")
 })

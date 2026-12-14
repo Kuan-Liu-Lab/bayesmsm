@@ -16,7 +16,7 @@ bayesweight(
 )
 }
 \arguments{
-\item{trtmodel.list}{A list of formulas corresponding to each time point with the time-specific treatment variable on the left hand side and pre-treatment covariates to be balanced on the right hand side. The formulas must be in temporal order, and must contain all covariates to be balanced at that time point. Interactions and functions of covariates are allowed.}
+\item{trtmodel.list}{A list of formulas corresponding to each time point with the time-specific treatment variable on the left hand side and pre-treatment covariates to be balanced on the right hand side. The formulas must be in temporal order, and must contain all covariates to be balanced at that time point. Use additive numeric covariates; create any transformed or interaction columns in `data` before specifying the formulas.}
 
 \item{data}{A data set in the form of a data frame containing the variables in "trtmodel.list". This must be a wide data set with exactly one row per unit.}
 
@@ -39,18 +39,18 @@ A list of the calculated weights and the JAGS model, where `weights` is a vector
 This function estimates Bayesian importance sampling weights for time-varying treatment effects using specified models for each treatment time point via JAGS
 }
 \examples{
-# 1) Specify simple treatment‐assignment models
+# 1) Specify simple treatment-assignment models
 amodel <- list(
   c("(Intercept)" =  0, "L1_1" =  0.5, "L2_1" = -0.5),
   c("(Intercept)" =  0, "L1_2" =  0.5, "L2_2" = -0.5, "A_prev" = 0.3)
 )
-# 2) Specify a continuous‐outcome model
+# 2) Specify a continuous-outcome model
 ymodel <- c("(Intercept)" = 0,
             "A1"         = 0.2,
             "A2"         = 0.3,
             "L1_2"       = 0.1,
             "L2_2"       = -0.1)
-# 3) Simulate without right‐censoring
+# 3) Simulate without right-censoring
 testdata <- simData(
   n                = 200,
   n_visits         = 2,
@@ -62,7 +62,7 @@ testdata <- simData(
   seed             = 123)
 weights <- bayesweight(trtmodel.list = list(
                        A1 ~ L1_1 + L2_1,
-                       A2 ~ L2_2 + L2_2 + A1),
+                       A2 ~ L1_2 + L2_2 + A1),
                        data = testdata,
                        n.chains = 1,
                        n.iter = 20,
@@ -70,5 +70,5 @@ weights <- bayesweight(trtmodel.list = list(
                        n.thin = 1,
                        seed = 890123,
                        parallel = FALSE)
-summary(weights)
+summary(weights$weights)
 }

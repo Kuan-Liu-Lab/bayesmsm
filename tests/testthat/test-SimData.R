@@ -83,3 +83,40 @@ test_that("simData generates correct censor indicators and missingness", {
   uncens1 <- which(dat_cens$C1 == 0)
   expect_true(all(dat_cens$C2[uncens1] == 0))
 })
+
+test_that("censored simulations preserve visit-specific treatment and censoring models", {
+  dat <- simData(
+    n = 20000, n_visits = 2, covariate_counts = c(2, 2),
+    amodel = list(
+      c("(Intercept)" = 0, "L1_1" = 0.5, "L2_1" = -0.5),
+      c("(Intercept)" = 0, "L1_2" = 1.5, "L2_2" = -1.5, "A_prev" = 0.3)
+    ),
+    cmodel = list(
+      c("(Intercept)" = -1, "L1_1" = 0.5, "L2_1" = -0.5, "A" = 0.5),
+      c("(Intercept)" = -1, "L1_2" = 0.5, "L2_2" = -0.5, "A" = 0.5)
+    ),
+    ymodel = c("(Intercept)" = -1, "A1" = 0.2, "A2" = 0.3),
+    y_type = "binary", right_censor = TRUE, seed = 413
+  )
+  treatment <- glm(A2 ~ L1_2 + L2_2 + A1, data = dat, family = binomial())
+  censoring <- glm(C2 ~ L1_2 + L2_2 + A2, data = dat, family = binomial())
+  expect_lt(max(abs(unname(coef(treatment)) - c(0, 1.5, -1.5, 0.3))), 0.12)
+  expect_lt(max(abs(unname(coef(censoring)) - c(-1, 0.5, -0.5, 0.5))), 0.12)
+  expect_true(all(na.omit(dat$Y) %in% c(0, 1)))
+})
+
+test_that("continuous censored simulations retain rows and the outcome model", {
+  dat <- simData(
+    n = 6000, n_visits = 2, covariate_counts = c(2, 2),
+    amodel = list(c("(Intercept)" = 0), c("(Intercept)" = 0)),
+    cmodel = list(c("(Intercept)" = -1), c("(Intercept)" = -1)),
+    ymodel = c("(Intercept)" = 2, "A1" = 0.2, "A2" = 0.3,
+               "L1_2" = 0.4, "L2_2" = -0.4),
+    y_type = "continuous", right_censor = TRUE, seed = 953
+  )
+  expect_equal(nrow(dat), 6000)
+  expect_true(is.numeric(dat$Y) && is.null(dim(dat$Y)))
+  expect_equal(is.na(dat$Y), dat$C1 == 1 | (!is.na(dat$C2) & dat$C2 == 1))
+  fit <- lm(Y ~ A1 + A2 + L1_2 + L2_2, data = dat)
+  expect_lt(max(abs(unname(coef(fit)) - c(2, 0.2, 0.3, 0.4, -0.4))), 0.15)
+})

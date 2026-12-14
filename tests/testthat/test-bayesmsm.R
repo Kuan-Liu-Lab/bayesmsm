@@ -17,7 +17,7 @@ test_that("bayesmsm works with no errors", {
                "A2"         = 0.3,
                "L1_2"       = 0.1,
                "L2_2"       = -0.1),
-    y_type       = "continuous",
+    y_type       = "binary",
     right_censor = FALSE,
     seed         = 101
   )
