@@ -1,3 +1,22 @@
+# bayesmsm 1.1.1
+
+* Correct both weighting functions to use the ratio of posterior mean cumulative
+  numerator and denominator probabilities (Saarela et al., 2015, Equation 8),
+  rather than the posterior mean of draw-specific ratios. This changes weights
+  and estimates for survival and end-of-study outcomes. Calculate probabilities
+  in log space to avoid underflow for rare histories.
+* Add optional per-visit `event` columns to `bayesweight()` and
+  `bayesweight_cen()`. Exclude units after their first event or censoring before
+  fitting the assignment models, regardless of post-follow-up zeros or NAs.
+  Return the fitted `risk_set` matrix and preserve subject alignment for shared
+  predictors and later-visit variables.
+* Document within-interval treatment timing and the assumptions made by
+  current-treatment-only outcome models. Add consistent lagged and cumulative
+  treatment strategies to the survival vignette.
+* Add optional `lmodel` to `simData()` for Gaussian covariates depending on past
+  treatment and covariates. Add carryover and treatment-confounder feedback
+  simulation scenarios and regression checks without expensive CRAN examples.
+
 # bayesmsm 1.1.0
 
 * Add `bayesmsm_surv()` for discrete-time survival marginal structural models

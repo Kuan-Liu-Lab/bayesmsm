@@ -2,7 +2,7 @@ Type: Package
 Package: bayesmsm
 Title: Fitting Bayesian Marginal Structural Models for Longitudinal
     Observational Data
-Version: 1.1.0
+Version: 1.1.1
 Authors@R: c(
     person("Kuan", "Liu", , "kuan.liu@utoronto.ca", role = c("aut", "cre","cph"),
            comment = c(ORCID = "0000-0002-5017-1276")),
@@ -13,7 +13,7 @@ Authors@R: c(
   )
 Maintainer: Kuan Liu <kuan.liu@utoronto.ca>
 Description: Implements Bayesian marginal structural models for causal effect estimation with time-varying treatment and confounding.
-             It includes extensions to handle informative right censoring and discrete-time survival outcomes using weighted pooled logistic regression. Survival estimands are cumulative risks, risk differences, and risk ratios at a specified time horizon. The Bayesian importance sampling weights are estimated using JAGS. See Saarela (2015) <doi:10.1111/biom.12269> for methodological details.
+             It includes extensions to handle informative right censoring and discrete-time survival outcomes using weighted pooled logistic regression. Survival estimands are cumulative risks, risk differences, and risk ratios at a specified time horizon. Posterior-predictive treatment and censoring weights are estimated using 'JAGS'. See Saarela (2015) <doi:10.1111/biom.12269> for methodological details.
 License: MIT + file LICENSE
 SystemRequirements: JAGS (https://mcmc-jags.sourceforge.io/)
 URL: https://github.com/Kuan-Liu-Lab/bayesmsm
@@ -32,7 +32,6 @@ Imports:
     R2jags,
     stats
 Suggests: 
-    devtools,
     knitr,
     rmarkdown,
     rjags,

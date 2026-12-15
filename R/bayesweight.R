@@ -3,19 +3,37 @@
 #' This function estimates Bayesian importance sampling weights for time-varying treatment effects using specified models for each treatment time point via JAGS
 #'
 #' @param trtmodel.list A list of formulas corresponding to each time point with the time-specific treatment variable on the left hand side and pre-treatment covariates to be balanced on the right hand side. The formulas must be in temporal order, and must contain all covariates to be balanced at that time point. Use additive numeric covariates; create any transformed or interaction columns in `data` before specifying the formulas.
-#' @param data A data set in the form of a data frame containing the variables in "trtmodel.list". This must be a wide data set with exactly one row per unit. Measurements after a first event may be `NA`; follow-up must be monotone.
+#' @param data A data set in the form of a data frame containing the variables in "trtmodel.list". This must be a wide data set with exactly one row per unit. Follow-up must be monotone. When `event` is supplied, post-event values may be recorded as zeros or `NA` and are excluded internally.
 #' @param n.chains Integer specifying the number of MCMC chains to run. Set to 1 for non-parallel computation. For parallel computation, it is required to use at least 2 chains. The default is 2.
 #' @param n.iter Integer specifying the total number of iterations for each chain (including burn-in). The default is 25000.
 #' @param n.burnin Integer specifying the number of burn-in iterations for each chain. The default is 15000.
 #' @param n.thin Integer specifying the thinning rate for the MCMC sampler. The default is 5.
 #' @param seed Starting seed for the JAGS model. The default is NULL.
 #' @param parallel Logical scalar indicating whether to run the MCMC chains in parallel. The default is TRUE.
+#' @param event Optional character vector naming one first-event indicator column per
+#'   treatment visit, in temporal order. An event in interval j excludes that unit
+#'   from treatment models after j, even if post-event measurements contain zeros.
+#'   Missing event status also ends subsequent follow-up. If NULL, eligibility is
+#'   inferred only from monotone treatment missingness.
 #'
-#' @return A list containing `weights`, the posterior mean cumulative weights
+#' @details The weight through visit j is the posterior mean cumulative numerator
+#'   probability divided by the posterior mean cumulative denominator probability,
+#'   as in Saarela et al. (2015), Equation 8. Products are formed over visits within
+#'   each draw before averaging. This is different from averaging draw-specific
+#'   weight ratios. Log probabilities are used internally for numerical stability.
+#'   For survival data the timing is covariates, treatment, censoring (if present),
+#'   then event ascertainment within each interval. Supply `event` explicitly for
+#'   first-event outcomes; `to_person_period()` alone does not restrict weight models.
+#'
+#' @return A list containing `weights`, the posterior-predictive cumulative weights
 #'   through the last visit; `weights_visit`, a matrix with one row per unit and
-#'   one column per visit, containing posterior means of cumulative weights
+#'   one column per visit, containing posterior-predictive cumulative weights
 #'   through that visit; and `model_string`, the generated JAGS model.
-#'   The last column of `weights_visit` equals `weights`.
+#'   `risk_set` is a logical matrix identifying the units used at each visit.
+#'   The last column of `weights_visit` equals `weights`; post-follow-up weights are NA.
+#' @references Saarela, O., Stephens, D. A., Moodie, E. E. M., and Klein, M. B.
+#'   (2015). On Bayesian estimation of marginal structural models.
+#'   Biometrics, 71(2), 279--288. doi:10.1111/biom.12269.
 #'
 #' @importFrom R2jags jags
 #' @importFrom coda mcmc as.mcmc geweke.diag
@@ -66,7 +84,8 @@ bayesweight <- function(trtmodel.list,
                         n.burnin = 15000,
                         n.thin = 5,
                         seed = NULL,
-                        parallel = TRUE){
+                        parallel = TRUE,
+                        event = NULL){
 
   create_marginal_treatment_models <- function(trtmodel.list) {
 
@@ -129,6 +148,8 @@ bayesweight <- function(trtmodel.list,
   trtmodel <- extract_variables_list(trtmodel.list)
   trtmodel_s <- extract_variables_list(trtmodel.list_s)
   trt_vars <- vapply(trtmodel, function(info) info$response, character(1))
+  risk <- weight_risk_data(data, trt_vars, event)
+  data <- risk$data
   has_dropout <- anyNA(data[, trt_vars, drop = FALSE])
 
   # Function to generate and write the JAGS model
@@ -176,19 +197,9 @@ bayesweight <- function(trtmodel.list,
       if (has_dropout) model_string <- paste0(model_string, "}\n")
     }
 
-    # Use the probability of the treatment received in the exported JAGS weights.
-    observed_probability <- function(response) {
-      sprintf("(p%s[i] * %s[i] + (1 - p%s[i]) * (1 - %s[i]))",
-              response, response, response, response)
-    }
-
-    # Close loop and add priors
-    if (has_dropout) {
-      model_string <- paste0(model_string, "for(i in 1:N", length(var_info), "){\n")
-    }
-    model_string <- paste0(model_string, "\n# export quantity in full posterior specification;\n",
-                           "w[i] <- (", paste(vapply(var_info, function(info) observed_probability(paste0(info$response, "s")), character(1)), collapse = "*"),
-                           ")/(", paste(vapply(var_info, function(info) observed_probability(info$response), character(1)), collapse = "*"), ")\n}\n\n#prior;\n")
+    # Posterior-predictive integration is performed in R after sampling.
+    if (!has_dropout) model_string <- paste0(model_string, "}\n")
+    model_string <- paste0(model_string, "\n#prior;\n")
 
     # Add priors for all parameters
     for (v in seq_along(var_info)) {
@@ -247,22 +258,16 @@ bayesweight <- function(trtmodel.list,
   prepare_jags_data <- function(data, trtmodel.list) {
     # Extract variable information from formulas
     variable_info <- lapply(trtmodel.list, extract_variables_list)
-    if (has_dropout) {
-      observed <- !is.na(data[, trt_vars, drop = FALSE])
-      if (any(!observed[, 1]) || any(vapply(seq_len(nrow(data)), function(i) {
-        any(diff(as.integer(observed[i, ])) > 0)
-      }, logical(1)))) stop("Treatment follow-up must be monotone and start at visit 1.")
-      for (info in variable_info) {
-        at_visit <- !is.na(data[[info$response]])
-        if (anyNA(data[at_visit, info$predictors, drop = FALSE])) {
-          stop("Treatment predictors must be observed in every followed interval.")
-        }
+    for (v in seq_along(variable_info)) {
+      if (anyNA(data[risk$risk_set[, v], variable_info[[v]]$predictors, drop = FALSE])) {
+        stop("Treatment predictors must be observed in every followed interval.")
       }
-      data <- data[order(rowSums(observed), decreasing = TRUE), , drop = FALSE]
     }
 
     # Initialize the list to pass to JAGS
-    jags.data <- if (has_dropout) list() else list(N = nrow(data))
+    variables <- lapply(variable_info, function(info) c(info$response, info$predictors))
+    jags.data <- weight_jags_variables(data, variables, risk$risk_set)
+    if (!has_dropout) jags.data$N <- nrow(data)
 
     # Loop over each formula to add necessary variables
     for (v in seq_along(variable_info)) {
@@ -271,7 +276,7 @@ bayesweight <- function(trtmodel.list,
       predictors <- info$predictors
 
       # Add response and its 's' version
-      values <- data[[response]]
+      values <- jags.data[[response]]
       if (has_dropout) {
         values <- values[!is.na(values)]
         if (!length(values)) stop("Each treatment visit must have at least one observed unit.")
@@ -280,11 +285,6 @@ bayesweight <- function(trtmodel.list,
       jags.data[[response]] <- values
       jags.data[[paste0(response, "s")]] <- values
 
-      # Add predictors
-      for (predictor in predictors) {
-        values <- data[[predictor]]
-        jags.data[[predictor]] <- if (has_dropout) values[!is.na(values)] else values
-      }
     }
 
     return(jags.data)
@@ -346,7 +346,7 @@ bayesweight <- function(trtmodel.list,
 
     con <- textConnection(model_str)
     # Run JAGS model without parallel computing
-    jagsfit <- R2jags::jags(data = jags.data,
+    jagsfit <- jags(data = jags.data,
                     parameters.to.save = jags.params,
                     model.file = con,
                     n.chains = 1,
@@ -371,67 +371,10 @@ bayesweight <- function(trtmodel.list,
   }
 
 
-  # number of parameters for this model is 5 and design matrix is 1 variables
-  # looping through each treatment model 1 visit at a time;
-  expit <- function(x){exp(x) / (1+exp(x))}
-
-  n_visits <- length(trtmodel)
-  n_posterior <- dim(posterior)[1]
-  n_obs <- nrow(data)
-
-  # Initialize arrays for storing probabilities
-  psc <- array(dim = c(n_visits, n_posterior, n_obs))
-  psm <- array(dim = c(n_visits, n_posterior, n_obs))
-
-  # Calculate probabilities for each visit
-  parameter_map <- colnames(posterior)
-
-  for (nvisit in 1:n_visits) {
-    predictors_c <- trtmodel[[nvisit]]$predictors
-    predictors_s <- trtmodel_s[[nvisit]]$predictors
-
-    design_matrix_c <- cbind(1, data[, predictors_c, drop = FALSE])
-    design_matrix_s <- cbind(1, data[, predictors_s, drop = FALSE])
-
-    beta_indices_c <- match(c(sprintf("b%d0", nvisit),
-                              sprintf("b%d%d", nvisit, seq_along(predictors_c))),
-                            parameter_map) # This produces the correct indices that corresponds to the predictors in the treatment models
-
-    beta_indices_s <- match(c(sprintf("bs%d0", nvisit),
-                              if (nvisit > 1) sapply(1:(nvisit-1), function(j) sprintf("bs%d%d", nvisit, j))),
-                            parameter_map)
-
-    a_obs <- data[[trtmodel[[nvisit]]$response]]  # observed treatment at this visit
-
-    for (j in 1:n_posterior) {
-      p_c <- as.vector(expit(posterior[j, beta_indices_c] %*% t(design_matrix_c)))
-      p_s <- as.vector(expit(posterior[j, beta_indices_s] %*% t(design_matrix_s)))
-      # probability of the treatment actually received: P(A = a_obs)
-      psc[nvisit, j, ] <- ifelse(a_obs == 1, p_c, 1 - p_c)
-      psm[nvisit, j, ] <- ifelse(a_obs == 1, p_s, 1 - p_s)
-    }
-  }
-
-  # Calculate the product of probabilities across visits for each posterior and observation
-  numerator <- apply(psm, c(2, 3), prod)  # Apply 'prod' across the first dimension (visits)
-  denominator <- apply(psc, c(2, 3), prod)  # Same for psc
-
-  # Calculate weights by element-wise division
-  weights <- numerator / denominator  # Resulting in a 40 (posterior samples) x 1000 (observations) matrix
-
-  # Mean weight across all observations
-  wmean <- colMeans(weights)
-
-  # Average cumulative products over posterior draws for each unit and visit.
-  cumulative <- matrix(1, nrow = n_posterior, ncol = n_obs)
-  weights_visit <- matrix(NA_real_, nrow = n_obs, ncol = n_visits)
-  for (v in seq_len(n_visits)) {
-    cumulative <- cumulative * matrix(psm[v, , ] / psc[v, , ], nrow = n_posterior, ncol = n_obs)
-    weights_visit[, v] <- colMeans(cumulative)
-  }
-  colnames(weights_visit) <- paste0("visit", seq_len(n_visits))
-
-  # Return the weights and the model string
-  return(list(weights = wmean, weights_visit = weights_visit, model_string = model_str))
-
+  weights_visit <- posterior_predictive_weights(
+    posterior, data, trtmodel, trtmodel_s
+  )
+  list(weights = as.vector(weights_visit[, ncol(weights_visit)]),
+       weights_visit = weights_visit, model_string = model_str,
+       risk_set = risk$risk_set)
 }

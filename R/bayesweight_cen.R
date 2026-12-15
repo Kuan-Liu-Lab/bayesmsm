@@ -4,20 +4,41 @@
 #'
 #' @param trtmodel.list A list of formulas corresponding to each time point with the time-specific treatment variable on the left-hand side and pre-treatment covariates to be balanced on the right-hand side. The formulas must be in temporal order, and must contain all covariates to be balanced at that time point. Use additive numeric covariates; create any transformed or interaction columns in `data` before specifying the formulas.
 #' @param cenmodel.list A list of formulas for the censored data at each time point, with censoring indicators on the left-hand side and additive numeric covariates on the right-hand side. Use 1 for censoring and 0 for remaining uncensored. The formulas must be in temporal order, and must contain all covariates to be balanced at that time point. If fewer censoring models than treatment models are supplied, they correspond to the last visits.
-#' @param data A data set in the form of a data frame containing the variables in "trtmodel.list" and "cenmodel.list". This must be a wide data set with exactly one row per unit and monotone censoring: measurements after censoring must be `NA`.
+#' @param data A data set in the form of a data frame containing the variables in "trtmodel.list" and "cenmodel.list". This must be a wide data set with exactly one row per unit and monotone follow-up. Censoring indicators, and event indicators when supplied, exclude subsequent measurements even if those values are recorded as zeros instead of `NA`.
 #' @param n.chains Integer specifying the number of MCMC chains to run. Set to 1 for non-parallel computation. For parallel computation, it is required to use at least 2 chains. The default is 2.
 #' @param n.iter Integer specifying the total number of iterations for each chain (including burn-in). The default is 25000.
 #' @param n.burnin Integer specifying the number of burn-in iterations for each chain. The default is 15000.
 #' @param n.thin Integer specifying the thinning rate for the MCMC sampler. The default is 5.
 #' @param seed Starting seed for the JAGS model. The default is NULL.
 #' @param parallel Logical scalar indicating whether to run the MCMC chains in parallel. The default is TRUE.
+#' @param event Optional character vector naming one first-event indicator column per
+#'   treatment visit, in temporal order. Events and missing event status end subsequent
+#'   follow-up, even if post-event measurements contain zeros. Censoring indicators
+#'   also end subsequent follow-up. If NULL, events must instead be represented by
+#'   monotone treatment missingness.
 #'
-#' @return A list containing `weights`, the posterior mean cumulative treatment
+#' @details Cumulative treatment and remaining-uncensored probabilities are multiplied
+#'   within each posterior draw. The posterior mean joint numerator probability is
+#'   then divided by the posterior mean joint denominator probability, following the
+#'   posterior-predictive weighting construction in Saarela et al. (2015), Equation 8.
+#'   The returned weight is not the posterior mean of draw-specific ratios.
+#'   Computation uses log probabilities for numerical stability.
+#'   The within-interval ordering is covariates, treatment, censoring, then event
+#'   ascertainment. A unit with an event or censoring in interval j remains in the
+#'   assignment models for j and is excluded after j. Its censored interval is
+#'   subsequently excluded by `to_person_period()`. Supply `event` explicitly for
+#'   first-event outcomes to enforce the same event-free risk sets in both stages.
+#'
+#' @return A list containing `weights`, the posterior-predictive cumulative treatment
 #'   and censoring weights through the last visit; `weights_visit`, a matrix with
-#'   one row per unit and one column per visit, containing posterior means of
+#'   one row per unit and one column per visit, containing posterior-predictive
 #'   cumulative weights through that visit; and `model_string`, the generated
 #'   JAGS model. The last column of `weights_visit` equals `weights`. Row order
-#'   matches `data`; weights after follow-up ends are `NA`.
+#'   matches `data`; weights after follow-up ends are `NA`. `risk_set` is a logical
+#'   matrix identifying the units used in the treatment and censoring models at each visit.
+#' @references Saarela, O., Stephens, D. A., Moodie, E. E. M., and Klein, M. B.
+#'   (2015). On Bayesian estimation of marginal structural models.
+#'   Biometrics, 71(2), 279--288. doi:10.1111/biom.12269.
 #'
 #' @importFrom R2jags jags
 #' @importFrom coda mcmc as.mcmc geweke.diag
@@ -75,7 +96,8 @@ bayesweight_cen <- function(trtmodel.list,
                             n.burnin = 15000,
                             n.thin = 5,
                             seed = NULL,
-                            parallel = TRUE) {
+                            parallel = TRUE,
+                            event = NULL) {
 
   create_marginal_treatment_models <- function(trtmodel.list) {
 
@@ -131,6 +153,12 @@ bayesweight_cen <- function(trtmodel.list,
   n_trt <- length(trtmodel.list)
   n_cen <- length(cenmodel.list)
   shift <- n_trt - n_cen      # how many early visits have no cen-model
+  if (shift < 0) stop("There cannot be more censoring models than treatment visits.")
+  censor <- rep(NA_character_, n_trt)
+  if (n_cen) censor[seq_len(n_cen) + shift] <- vapply(cenmodel, function(x) x$response, character(1))
+  treatment <- vapply(trtmodel, function(x) x$response, character(1))
+  risk <- weight_risk_data(data, treatment, event, censor)
+  data <- risk$data
 
   # Define JAGS model for treatment and censoring
   write_jags_model <- function(trtmodel.list, cenmodel.list) {
@@ -366,16 +394,6 @@ bayesweight_cen <- function(trtmodel.list,
     variable_info_trt <- lapply(trtmodel.list, extract_variables_list)
     variable_info_cen <- lapply(cenmodel.list, extract_variables_list)
 
-    # Collect all variables from trtmodel and cenmodel
-    all_vars <- unique(unlist(lapply(c(variable_info_trt, variable_info_cen), function(info) {
-      c(info$response, info$predictors)
-    })))
-    if (n_cen > 0) {
-      cen_vars <- unique(unlist(lapply(variable_info_cen, \(info)
-                                       c(info$response, info$predictors))))
-      all_vars <- unique(c(all_vars, cen_vars))
-    }
-
     # Sort rows so people followed longest come first. With monotone
     # censoring, the first Nv rows are then exactly the people still under
     # follow-up at visit v, so A1[i], L1_2[i], A2[i], ... refer to the same
@@ -398,18 +416,15 @@ bayesweight_cen <- function(trtmodel.list,
         stop("Treatment and censoring model variables must be observed in every followed interval.")
       }
     }
-    n_observed <- rowSums(observed)
-    data <- data[order(n_observed, decreasing = TRUE), , drop = FALSE]
-
-    # Initialize the list to pass to JAGS
-    jags.data <- list()
-
-    # Add each column of data to the jags.data list, with NA values removed
-    for (col in all_vars) {
-      if (!is.na(col)) {
-        jags.data[[col]] <- data[[col]][!is.na(data[[col]])]
-      }
-    }
+    variables <- lapply(seq_along(variable_info_trt), function(v) {
+      info <- variable_info_trt[[v]]
+      columns <- c(info$response, info$predictors)
+      cv <- v - shift
+      if (cv >= 1 && cv <= n_cen) columns <- c(columns,
+        variable_info_cen[[cv]]$response, variable_info_cen[[cv]]$predictors)
+      columns
+    })
+    jags.data <- weight_jags_variables(data, variables, observed)
 
     # Determine N for each visit based on the length of non-NA values of the response variable
     for (v in seq_along(variable_info_trt)) {
@@ -417,7 +432,7 @@ bayesweight_cen <- function(trtmodel.list,
       jags.data[[paste0("N", v)]] <- sum(!is.na(data[[response_trt]]))
 
       # Marginal Treatment History
-      jags.data[[paste0(response_trt, "s")]] <- data[[response_trt]][!is.na(data[[response_trt]])] # Remove the NAs
+      jags.data[[paste0(response_trt, "s")]] <- jags.data[[response_trt]]
 
       # Marginal Censoring History
       ## ─── which censoring model (if any) belongs to this visit ─────
@@ -427,7 +442,7 @@ bayesweight_cen <- function(trtmodel.list,
       if (has_cen) {
         response_cen <- variable_info_cen[[cen_idx]]$response
         jags.data[[paste0(response_cen, "s")]] <-
-          data[[response_cen]][!is.na(data[[response_cen]])]
+          jags.data[[response_cen]]
       }
     }
 
@@ -517,97 +532,10 @@ bayesweight_cen <- function(trtmodel.list,
   expit <- function(x){exp(x) / (1+exp(x))}
 
 
-  # Initialize arrays for storing probabilities
-  n_visits <- length(trtmodel)
-  n_posterior <- dim(posterior)[1]
-  # Calculate the number of observations for the last visit (i.e. complete data)
-  n_obs <- dim(data)[1]
-
-  psc <- array(NA_real_, dim = c(n_visits, n_posterior, n_obs))
-  psm <- array(NA_real_, dim = c(n_visits, n_posterior, n_obs))
-  csc <- array(1,        dim = c(n_visits, n_posterior, n_obs))  # ← 1 by default
-  csm <- array(1,        dim = c(n_visits, n_posterior, n_obs))  # ← 1 by default
-
-  # Calculate probabilities for each visit
-  parameter_map <- colnames(posterior)
-
-  for (nvisit in 1:n_visits) {
-
-    ## ─── which censoring model (if any) belongs to this visit ─────
-    cen_idx <- nvisit - shift                   # mapped index into cen-list
-    has_cen <- cen_idx >= 1 && cen_idx <= n_cen # TRUE if censoring exists
-
-    predictors_c <- trtmodel[[nvisit]]$predictors
-    predictors_s <- trtmodel_s[[nvisit]]$predictors
-
-    design_matrix_c <- cbind(1, data[predictors_c])
-    design_matrix_s <- cbind(1, data[predictors_s])
-
-    beta_indices_c <- match(c(sprintf("b%d0", nvisit),
-                              sprintf("b%d%d", nvisit, seq_along(predictors_c))),
-                            parameter_map)
-
-    beta_indices_s <- match(c(sprintf("bs%d0", nvisit),
-                              if (nvisit > 1) sapply(1:length(predictors_s), function(p) sprintf("bs%d%d", nvisit, p)) else NULL),
-                            parameter_map)
-
-    if (has_cen) {
-      predictors_cen_c <- cenmodel[[cen_idx]]$predictors
-      # the marginal censoring model in JAGS uses previous treatments (ts terms)
-      predictors_cen_s <- trtmodel_s[[nvisit]]$predictors
-
-      design_matrix_cen_c <- cbind(1, data[predictors_cen_c])
-      design_matrix_cen_s <- cbind(1, data[predictors_cen_s])
-
-      beta_indices_cen_c <- match(c(sprintf("s%d0", nvisit),
-                        if (length(predictors_cen_c))
-                          sprintf("s%d%d",  nvisit,
-                                  seq_along(predictors_cen_c))),
-                      parameter_map)
-
-      beta_indices_cen_s <- match(c(sprintf("ts%d0", nvisit),
-                        if (nvisit > 1 && length(predictors_cen_s))
-                          sprintf("ts%d%d", nvisit,
-                                  seq_along(predictors_cen_s))),
-                      parameter_map)
-    }
-
-    a_obs <- data[[trtmodel[[nvisit]]$response]]  # observed treatment at this visit
-
-    for (j in 1:n_posterior) {
-      p_c <- as.vector(expit(posterior[j, beta_indices_c] %*% t(design_matrix_c)))
-      p_s <- as.vector(expit(posterior[j, beta_indices_s] %*% t(design_matrix_s)))
-      # probability of the treatment actually received: P(A = a_obs)
-      psc[nvisit, j, ] <- ifelse(a_obs == 1, p_c, 1 - p_c)
-      psm[nvisit, j, ] <- ifelse(a_obs == 1, p_s, 1 - p_s)
-
-      if (has_cen) {
-        # probability of remaining uncensored: P(C = 0) = 1 - P(C = 1)
-        csc[nvisit, j, ] <- 1 - as.vector(expit(posterior[j, beta_indices_cen_c] %*% t(design_matrix_cen_c)))
-        csm[nvisit, j, ] <- 1 - as.vector(expit(posterior[j, beta_indices_cen_s] %*% t(design_matrix_cen_s)))
-      }
-    }
-  }
-
-  numerator_trt <- apply(psm, c(2, 3), prod)
-  denominator_trt <- apply(psc, c(2, 3), prod)
-  numerator_cen <- apply(csm, c(2, 3), prod)
-  denominator_cen <- apply(csc, c(2, 3), prod)
-
-  weights <- (numerator_trt / denominator_trt) * (numerator_cen / denominator_cen)
-  wmean <- colMeans(weights)
-
-  # Include remaining-uncensored probabilities through the current interval.
-  cumulative <- matrix(1, nrow = n_posterior, ncol = n_obs)
-  weights_visit <- matrix(NA_real_, nrow = n_obs, ncol = n_visits)
-  for (v in seq_len(n_visits)) {
-    ratio <- (psm[v, , ] / psc[v, , ]) * (csm[v, , ] / csc[v, , ])
-    cumulative <- cumulative * matrix(ratio, nrow = n_posterior, ncol = n_obs)
-    weights_visit[, v] <- colMeans(cumulative)
-  }
-  colnames(weights_visit) <- paste0("visit", seq_len(n_visits))
-
-  # Return the weights and the model string
-  return(list(weights = wmean, weights_visit = weights_visit, model_string = model_str))
-
+  weights_visit <- posterior_predictive_weights(
+    posterior, data, trtmodel, trtmodel_s, cenmodel
+  )
+  list(weights = as.vector(weights_visit[, ncol(weights_visit)]),
+       weights_visit = weights_visit, model_string = model_str,
+       risk_set = risk$risk_set)
 }

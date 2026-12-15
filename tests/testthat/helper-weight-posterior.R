@@ -1,4 +1,9 @@
 # Supply known posterior draws while exercising the public weighting functions.
+predictive_weight_oracle <- function(probabilities) {
+  Reduce(`+`, lapply(probabilities, `[[`, "numerator")) /
+    Reduce(`+`, lapply(probabilities, `[[`, "denominator"))
+}
+
 local_weight_posterior <- function(posterior, capture_data = NULL,
                                    .env = parent.frame()) {
   fake_jags <- function(data, parameters.to.save, ...) {
@@ -11,7 +16,6 @@ local_weight_posterior <- function(posterior, capture_data = NULL,
     )), class = "rjags")
   }
 
-  testthat::local_mocked_bindings(jags = fake_jags, .package = "R2jags", .env = .env)
   testthat::local_mocked_bindings(
     jags = fake_jags,
     geweke.diag = function(...) list(list(z = 0)),

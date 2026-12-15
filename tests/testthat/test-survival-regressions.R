@@ -147,11 +147,22 @@ test_that("real JAGS visit weights support follow-up ending at a first event", {
   set.seed(16)
   dat <- dat[sample.int(nrow(dat)), ]
   # Convergence is not assessed by this short integration run.
-  weights <- suppressWarnings(bayesweight(
+  weights <- with_short_mcmc(bayesweight(
     list(A1 ~ L1_1, A2 ~ L1_2 + A1), dat,
+    event = c("Y1", "Y2"),
     n.chains = 1, n.iter = 200, n.burnin = 100, n.thin = 5,
     parallel = FALSE, seed = 223
   ))
+  zeros <- dat
+  zeros[is.na(zeros)] <- 0
+  weights_zeros <- with_short_mcmc(bayesweight(
+    list(A1 ~ L1_1, A2 ~ L1_2 + A1), zeros,
+    event = c("Y1", "Y2"),
+    n.chains = 1, n.iter = 200, n.burnin = 100, n.thin = 5,
+    parallel = FALSE, seed = 223
+  ))
+  expect_equal(weights_zeros$weights_visit, weights$weights_visit, tolerance = 1e-12)
+  expect_equal(weights_zeros$risk_set, weights$risk_set)
   expect_equal(dim(weights$weights_visit), c(150L, 2L))
   expect_true(all(is.finite(weights$weights_visit[, 1])))
   expect_equal(is.na(weights$weights_visit[, 2]), is.na(dat$A2))

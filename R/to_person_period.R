@@ -6,6 +6,11 @@
 #' rows from visit 1 up to and including the visit of its first event, or up to the last
 #' visit before it is censored or its event indicator is missing. For example, a unit whose
 #' first event occurs at visit 3 contributes three rows with event = 0, 0, 1.
+#' Supply the same event columns to `bayesweight()` or `bayesweight_cen()` before
+#' reshaping, so post-event measurements are excluded from the weight models too.
+#' The interval ordering is covariates, treatment, censoring, then event assessment.
+#' Treatment recorded after an event assessment must be shifted to the interval
+#' whose outcome it precedes; reshaping does not infer or change temporal alignment.
 #'
 #' @param data A data frame in wide format with exactly one row per unit.
 #' @param event Character vector of the per-visit event indicator columns, in temporal order

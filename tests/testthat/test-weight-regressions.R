@@ -16,25 +16,30 @@ test_that("treatment weights use the probability of each observed treatment", {
     list(A1 ~ L1, A2 ~ L2 + A1), dat, n.chains = 1,
     n.iter = 2, n.burnin = 0, n.thin = 1, parallel = FALSE
   )
-  expected_weights <- function(draws) vapply(seq_len(nrow(draws)), function(j) {
+  probabilities <- function(draws) lapply(seq_len(nrow(draws)), function(j) {
     b <- draws[j, ]
     numerator <- dbinom(dat$A1, 1, plogis(b["bs10"])) *
       dbinom(dat$A2, 1, plogis(b["bs20"] + b["bs21"] * dat$A1))
     denominator <- dbinom(dat$A1, 1, plogis(b["b10"] + b["b11"] * dat$L1)) *
       dbinom(dat$A2, 1, plogis(b["b20"] + b["b21"] * dat$L2 + b["b22"] * dat$A1))
-    numerator / denominator
-  }, numeric(nrow(dat)))
+    list(numerator = numerator, denominator = denominator)
+  })
 
-  expect_equal(result$weights, rowMeans(expected_weights(posterior)), tolerance = 1e-12)
-  first_visit <- vapply(seq_len(nrow(posterior)), function(j) {
+  expected_weights <- function(draws) predictive_weight_oracle(probabilities(draws))
+  expect_equal(result$weights, expected_weights(posterior), tolerance = 1e-12)
+  old_weights <- rowMeans(vapply(probabilities(posterior), function(p) {
+    p$numerator / p$denominator
+  }, numeric(nrow(dat))))
+  expect_gt(max(abs(result$weights - old_weights)), 1e-4)
+  first_visit <- lapply(seq_len(nrow(posterior)), function(j) {
     b <- posterior[j, ]
-    dbinom(dat$A1, 1, plogis(b["bs10"])) /
-      dbinom(dat$A1, 1, plogis(b["b10"] + b["b11"] * dat$L1))
-  }, numeric(nrow(dat)))
-  expect_equal(as.vector(result$weights_visit[, 1]), rowMeans(first_visit), tolerance = 1e-12)
+    list(numerator = dbinom(dat$A1, 1, plogis(b["bs10"])),
+         denominator = dbinom(dat$A1, 1, plogis(b["b10"] + b["b11"] * dat$L1)))
+  })
+  expect_equal(as.vector(result$weights_visit[, 1]), predictive_weight_oracle(first_visit), tolerance = 1e-12)
   expect_equal(as.vector(result$weights_visit[, 2]), result$weights, tolerance = 1e-12)
 
-  # The returned JAGS model must compute the same weights as the R code.
+  # Independently sampled real JAGS coefficients must give the same predictive ratio.
   con <- textConnection(result$model_string)
   on.exit(close(con), add = TRUE)
   jags_model <- rjags::jags.model(
@@ -42,20 +47,22 @@ test_that("treatment weights use the probability of each observed treatment", {
     inits = list(.RNG.name = "base::Wichmann-Hill", .RNG.seed = 74201)
   )
   sampled <- as.matrix(rjags::coda.samples(
-    jags_model, variable.names = c(colnames(posterior), "w"), n.iter = 2
+    jags_model, variable.names = colnames(posterior), n.iter = 2
   ))
-  jags_weights <- t(sampled[, paste0("w[", seq_len(nrow(dat)), "]"), drop = FALSE])
-  expect_equal(unname(jags_weights), unname(expected_weights(sampled)), tolerance = 1e-10)
+  local_weight_posterior(sampled)
+  recalculated <- bayesweight(list(A1 ~ L1, A2 ~ L2 + A1), dat,
+                              n.chains = 1, parallel = FALSE)
+  expect_equal(recalculated$weights, expected_weights(sampled), tolerance = 1e-10)
 })
 
 test_that("both weighting functions handle intercept-only treatment models", {
   dat <- data.frame(A1 = c(0, 1, 1, 0))
   posterior <- rbind(c(b10 = -0.4, bs10 = 0.2), c(b10 = 0.1, bs10 = -0.1))
   local_weight_posterior(posterior)
-  expected <- rowMeans(vapply(seq_len(nrow(posterior)), function(j) {
-    dbinom(dat$A1, 1, plogis(posterior[j, "bs10"])) /
-      dbinom(dat$A1, 1, plogis(posterior[j, "b10"]))
-  }, numeric(nrow(dat))))
+  expected <- predictive_weight_oracle(lapply(seq_len(nrow(posterior)), function(j) {
+    list(numerator = dbinom(dat$A1, 1, plogis(posterior[j, "bs10"])),
+         denominator = dbinom(dat$A1, 1, plogis(posterior[j, "b10"])))
+  }))
 
   result <- bayesweight(list(A1 ~ 1), dat, n.chains = 1, parallel = FALSE)
   expect_equal(result$weights, expected, tolerance = 1e-12)
@@ -103,7 +110,7 @@ test_that("censoring weights preserve histories and use survival probabilities",
   expect_equal(prepared$L2, dat$L2[c(2, 3, 5, 6)])
   expect_equal(prepared$C2, dat$C2[c(2, 3, 5, 6)])
 
-  expected <- vapply(seq_len(nrow(posterior)), function(j) {
+  expected <- lapply(seq_len(nrow(posterior)), function(j) {
     b <- posterior[j, ]
     numerator <- dbinom(dat$A1, 1, plogis(b["bs10"])) *
       dbinom(dat$A2, 1, plogis(b["bs20"] + b["bs21"] * dat$A1)) *
@@ -113,18 +120,18 @@ test_that("censoring weights preserve histories and use survival probabilities",
       dbinom(dat$A2, 1, plogis(b["b20"] + b["b21"] * dat$L2 + b["b22"] * dat$A1)) *
       dbinom(0, 1, plogis(b["s10"] + b["s11"] * dat$L1 + b["s12"] * dat$A1)) *
       dbinom(0, 1, plogis(b["s20"] + b["s21"] * dat$L2 + b["s22"] * dat$A2))
-    numerator / denominator
-  }, numeric(nrow(dat)))
+    list(numerator = numerator, denominator = denominator)
+  })
 
-  expect_equal(result$weights, rowMeans(expected), tolerance = 1e-12)
+  expect_equal(result$weights, predictive_weight_oracle(expected), tolerance = 1e-12)
   expect_equal(which(is.na(result$weights)), c(1L, 4L))
-  first_visit <- vapply(seq_len(nrow(posterior)), function(j) {
+  first_visit <- lapply(seq_len(nrow(posterior)), function(j) {
     b <- posterior[j, ]
-    dbinom(dat$A1, 1, plogis(b["bs10"])) * dbinom(0, 1, plogis(b["ts10"])) /
-      (dbinom(dat$A1, 1, plogis(b["b10"] + b["b11"] * dat$L1)) *
-         dbinom(0, 1, plogis(b["s10"] + b["s11"] * dat$L1 + b["s12"] * dat$A1)))
-  }, numeric(nrow(dat)))
-  expect_equal(as.vector(result$weights_visit[, 1]), rowMeans(first_visit), tolerance = 1e-12)
+    list(numerator = dbinom(dat$A1, 1, plogis(b["bs10"])) * dbinom(0, 1, plogis(b["ts10"])),
+         denominator = dbinom(dat$A1, 1, plogis(b["b10"] + b["b11"] * dat$L1)) *
+           dbinom(0, 1, plogis(b["s10"] + b["s11"] * dat$L1 + b["s12"] * dat$A1)))
+  })
+  expect_equal(as.vector(result$weights_visit[, 1]), predictive_weight_oracle(first_visit), tolerance = 1e-12)
   expect_equal(as.vector(result$weights_visit[, 2]), result$weights, tolerance = 1e-12)
 })
 
@@ -140,7 +147,7 @@ test_that("late-starting censoring models condition on earlier treatments", {
   result <- bayesweight_cen(
     list(A1 ~ 1, A2 ~ A1), list(C2 ~ 1), dat, n.chains = 1, parallel = FALSE
   )
-  expected <- vapply(seq_len(nrow(posterior)), function(j) {
+  expected <- lapply(seq_len(nrow(posterior)), function(j) {
     b <- posterior[j, ]
     numerator <- dbinom(dat$A1, 1, plogis(b["bs10"])) *
       dbinom(dat$A2, 1, plogis(b["bs20"] + b["bs21"] * dat$A1)) *
@@ -148,10 +155,10 @@ test_that("late-starting censoring models condition on earlier treatments", {
     denominator <- dbinom(dat$A1, 1, plogis(b["b10"])) *
       dbinom(dat$A2, 1, plogis(b["b20"] + b["b21"] * dat$A1)) *
       dbinom(0, 1, plogis(b["s20"]))
-    numerator / denominator
-  }, numeric(nrow(dat)))
+    list(numerator = numerator, denominator = denominator)
+  })
 
-  expect_equal(result$weights, rowMeans(expected), tolerance = 1e-12)
+  expect_equal(result$weights, predictive_weight_oracle(expected), tolerance = 1e-12)
 })
 
 test_that("intermittent missing model variables cannot shift JAGS subject histories", {

@@ -21,7 +21,7 @@ test_that("bayesweight works with no errors", {
     right_censor = FALSE,
     seed         = 101
   )
-  weights <- bayesweight(trtmodel.list = list(
+  weights <- with_short_mcmc(bayesweight(trtmodel.list = list(
                          A1 ~ L1_1 + L2_1,
                          A2 ~ L1_2 + L2_2 + A1),
                          data = testdata,
@@ -30,7 +30,7 @@ test_that("bayesweight works with no errors", {
                          n.burnin = 10,
                          n.thin = 1,
                          seed = 890123,
-                         parallel = FALSE)
+                         parallel = FALSE))
 
   # Check that the weights object has the expected length (equal to the number of observations in testdata)
   expect_equal(length(weights$weights), nrow(testdata))

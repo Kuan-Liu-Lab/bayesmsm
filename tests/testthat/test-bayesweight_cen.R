@@ -40,7 +40,7 @@ test_that("bayesweight_cen works with no errors", {
   )
 
 
-  weights_cen <- bayesweight_cen(
+  weights_cen <- with_short_mcmc(bayesweight_cen(
                   trtmodel.list = list(
                   A1 ~ L1_1 + L2_1,
                   A2 ~ L1_2 + L2_2 + A1),
@@ -53,7 +53,7 @@ test_that("bayesweight_cen works with no errors", {
                   n.burnin = 10,
                   n.thin = 1,
                   seed = 890123,
-                  parallel = FALSE)
+                  parallel = FALSE))
 
   # Check that the weights_cen object has the expected dimensions (length or rows matching the data size)
   expect_equal(length(weights_cen$weights), nrow(testdata))

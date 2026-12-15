@@ -30,6 +30,22 @@
 #' not a hazard ratio. Raw model coefficients are stored in `coefficients`;
 #' the reported causal contrasts are risk differences and risk ratios.
 #'
+#' Using only current treatment in `ymodel` assumes that earlier treatment has
+#' no additional effect on the current counterfactual hazard. A treatment-by-time
+#' interaction does not relax that treatment-history assumption. For carryover,
+#' create lagged or cumulative treatment columns and include them in `ymodel`.
+#' Set every treatment-history column coherently in both strategy lists; the
+#' function does not derive lagged or cumulative columns from a strategy's `A`.
+#' For example, with no treatment before baseline and horizon 3, never treated is
+#' `list(A = 0, lagA = c(0, 0, 0))` and always treated is
+#' `list(A = 1, lagA = c(0, 1, 1))`.
+#'
+#' Treatment must precede the outcome it is used to predict. The supplied
+#' simulation and reshaping conventions order covariates, treatment, censoring,
+#' and event ascertainment within each interval. If treatment is decided after
+#' the event assessment at a visit, align the previous treatment with the current
+#' event and align the assignment weights and confounders to that treatment time.
+#'
 #' @param ymodel Model statement for the discrete-time hazard, with the event indicator on
 #'   the left-hand side, e.g. `event ~ factor(time) + A` or `event ~ factor(time) * A`.
 #' @param data Data frame in person-period format (one row per unit per interval at risk),
@@ -366,7 +382,7 @@ bayesmsm_surv <- function(ymodel,
   }
   alpha <- matrix(NA, nrow = n_id, ncol = nboot)
   for (i in 1:nboot){
-    alpha[,i] <- as.numeric(MCMCpack::rdirichlet(1, rep(1.0, n_id)))
+    alpha[,i] <- as.numeric(rdirichlet(1, rep(1.0, n_id)))
   }
 
   # Parallel computing for bootstrapping

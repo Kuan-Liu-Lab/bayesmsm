@@ -13,7 +13,8 @@ simData(
   y_type = c("binary", "continuous", "survival"),
   right_censor = FALSE,
   cmodel = NULL,
-  seed = NULL
+  seed = NULL,
+  lmodel = NULL
 )
 }
 \arguments{
@@ -40,6 +41,14 @@ per visit for the logistic event hazard on visit-specific covariates,
 at each visit, regressing `Cj` on covariates and current `Aj`.}
 
 \item{seed}{Integer. Optional random seed.}
+
+\item{lmodel}{Optional list with one element per visit, each a list of named
+coefficient vectors for that visit's covariates. Coefficients give Gaussian
+conditional means (innovation standard deviation 1) using `(Intercept)`,
+previously generated wide-format columns, and `A_prev` after visit 1.
+For example, a visit-2 covariate can use `c("A_prev" = 0.8, "L1_1" = 0.4)`
+to simulate treatment-confounder feedback. NULL retains independent standard
+normal covariates and preserves the existing simulation behavior.}
 }
 \value{
 A `data.frame` with columns `Lk_j`, `Aj`, optional `Cj`, and `Y`.
@@ -53,4 +62,7 @@ if `Cj = 1`, all subsequent `L`, `A`, and `Y` values are set to `NA`.
 For survival outcomes, `Yj` indicates a first event in interval j. Censoring
 occurs before event ascertainment within the interval; after the first event,
 all subsequent measurements are `NA`.
+Each interval follows the ordering covariates, treatment, censoring, then event.
+`lmodel` can introduce effects of earlier treatment on later confounders;
+`A_prev` in a survival `ymodel` introduces treatment carryover on the event hazard.
 }

@@ -42,15 +42,14 @@ knitr::opts_chunk$set(
 
 - Installation
 
-  - To install the bayesmsm package, you can use the `devtools` package to install it directly from GitHub.
+  - Install JAGS separately, then install the released R package from CRAN.
 
-```{r, warning = FALSE, results=FALSE, force=TRUE, include=FALSE}
-if (!requireNamespace("bayesmsm", quietly = TRUE)) {
-  stop("The package 'bayesmsm' is required to run this vignette. Please install it manually using:
-       devtools::install_github('Kuan-Liu-Lab/bayesmsm')")
-} else {
-  library(bayesmsm)
-}
+```{r, eval=FALSE}
+install.packages("bayesmsm")
+```
+
+```{r}
+library(bayesmsm)
 ```
 
 # Simulated longitudinal observational data with right-censoring
@@ -143,6 +142,11 @@ summary(weights_cen$weights)
 ```
 
 Similarly, the function will automatically run MCMC with JAGS based on the specified treatment and censoring model inputs, generating a JAGS model string as part of the function output. The function returns a list containing the updated weights for subject-specific treatment and censoring effects as well as the JAGS model.
+
+The weight is the ratio of posterior mean cumulative numerator and denominator
+probabilities, with treatment and remaining-uncensored probabilities multiplied
+within each draw. It is not the mean of draw-specific weight ratios. This same
+posterior-predictive calculation is used for end-of-study and survival outcomes.
 
 - We can print and view the JAGS model stored in `model_string` from the above function output:
 

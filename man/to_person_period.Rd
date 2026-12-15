@@ -58,6 +58,11 @@ unit per visit interval at risk), as required by \code{bayesmsm_surv}. A unit co
 rows from visit 1 up to and including the visit of its first event, or up to the last
 visit before it is censored or its event indicator is missing. For example, a unit whose
 first event occurs at visit 3 contributes three rows with event = 0, 0, 1.
+Supply the same event columns to \code{bayesweight()} or \code{bayesweight_cen()} before
+reshaping, so post-event measurements are excluded from the weight models too.
+The interval ordering is covariates, treatment, censoring, then event assessment.
+Treatment recorded after an event assessment must be shifted to the interval
+whose outcome it precedes; reshaping does not infer or change temporal alignment.
 }
 \examples{
 wide <- data.frame(Y1 = c(0, 0, 1), Y2 = c(0, 1, NA), Y3 = c(1, NA, NA),

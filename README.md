@@ -32,16 +32,13 @@ Reference paper on Bayesian marginal structural models:
 
 # Installation
 
-Install using `devtools` package:
-
 Install [JAGS 5](https://sourceforge.net/projects/mcmc-jags/files/)
 before installing the R package. Current versions of `rjags` and
 `R2jags` require JAGS 5. On Windows, choose the JAGS installer matching
 your R version; the Rtools45 build supports R 4.5 and R 4.6.
 
 ``` r
-## install.packages("devtools") ## make sure to have devtools installed
-devtools::install_github("Kuan-Liu-Lab/bayesmsm")
+install.packages("bayesmsm")
 library(bayesmsm)
 ```
 
@@ -145,8 +142,15 @@ summary_bayesmsm(survmodel)
 
 For observational data and informative censoring, use the
 interval-specific weights demonstrated in
-`vignette("bayesmsm-survival", package = "bayesmsm")`. The default
-horizon warning uses follow-up quantiles `c(0.25, 0.75)`; set
+`vignette("bayesmsm-survival", package = "bayesmsm")`. Supply
+`event = c("Y1", "Y2")` to the weighting function as well as to
+`to_person_period()` so that both stages exclude post-event
+observations. Weights use the ratio of posterior-predictive cumulative
+probabilities. The example assumes treatment precedes the interval’s
+event assessment and has no carryover beyond current treatment. The
+vignette shows lagged and cumulative treatment strategies and
+treatment-confounder feedback simulation. The default horizon warning
+uses follow-up quantiles `c(0.25, 0.75)`; set
 `horizon_quantiles = c(0, 0.75)` to check only the upper follow-up
 bound. `method = "coxph"` is reserved and currently reports “not yet
 implemented”.
@@ -164,7 +168,7 @@ Please cite our software using:
       title = {bayesmsm: Fitting Bayesian Marginal Structural Models for Longitudinal Observational Data},
       author = {Kuan Liu and Xiao Yan and Martin Urner},
       year = {2026},
-      note = {R package version 1.1.0},
+      note = {R package version 1.1.1},
       url = {https://kuan-liu-lab.github.io/bayesmsm/},
     }
 

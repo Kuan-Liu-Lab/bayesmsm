@@ -12,13 +12,14 @@ bayesweight(
   n.burnin = 15000,
   n.thin = 5,
   seed = NULL,
-  parallel = TRUE
+  parallel = TRUE,
+  event = NULL
 )
 }
 \arguments{
 \item{trtmodel.list}{A list of formulas corresponding to each time point with the time-specific treatment variable on the left hand side and pre-treatment covariates to be balanced on the right hand side. The formulas must be in temporal order, and must contain all covariates to be balanced at that time point. Use additive numeric covariates; create any transformed or interaction columns in `data` before specifying the formulas.}
 
-\item{data}{A data set in the form of a data frame containing the variables in "trtmodel.list". This must be a wide data set with exactly one row per unit. Measurements after a first event may be `NA`; follow-up must be monotone.}
+\item{data}{A data set in the form of a data frame containing the variables in "trtmodel.list". This must be a wide data set with exactly one row per unit. Follow-up must be monotone. When `event` is supplied, post-event values may be recorded as zeros or `NA` and are excluded internally.}
 
 \item{n.chains}{Integer specifying the number of MCMC chains to run. Set to 1 for non-parallel computation. For parallel computation, it is required to use at least 2 chains. The default is 2.}
 
@@ -31,16 +32,33 @@ bayesweight(
 \item{seed}{Starting seed for the JAGS model. The default is NULL.}
 
 \item{parallel}{Logical scalar indicating whether to run the MCMC chains in parallel. The default is TRUE.}
+
+\item{event}{Optional character vector naming one first-event indicator column per
+treatment visit, in temporal order. An event in interval j excludes that unit
+from treatment models after j, even if post-event measurements contain zeros.
+Missing event status also ends subsequent follow-up. If NULL, eligibility is
+inferred only from monotone treatment missingness.}
 }
 \value{
-A list containing `weights`, the posterior mean cumulative weights
+A list containing `weights`, the posterior-predictive cumulative weights
   through the last visit; `weights_visit`, a matrix with one row per unit and
-  one column per visit, containing posterior means of cumulative weights
+  one column per visit, containing posterior-predictive cumulative weights
   through that visit; and `model_string`, the generated JAGS model.
-  The last column of `weights_visit` equals `weights`.
+  `risk_set` is a logical matrix identifying the units used at each visit.
+  The last column of `weights_visit` equals `weights`; post-follow-up weights are NA.
 }
 \description{
 This function estimates Bayesian importance sampling weights for time-varying treatment effects using specified models for each treatment time point via JAGS
+}
+\details{
+The weight through visit j is the posterior mean cumulative numerator
+  probability divided by the posterior mean cumulative denominator probability,
+  as in Saarela et al. (2015), Equation 8. Products are formed over visits within
+  each draw before averaging. This is different from averaging draw-specific
+  weight ratios. Log probabilities are used internally for numerical stability.
+  For survival data the timing is covariates, treatment, censoring (if present),
+  then event ascertainment within each interval. Supply `event` explicitly for
+  first-event outcomes; `to_person_period()` alone does not restrict weight models.
 }
 \examples{
 # 1) Specify simple treatment-assignment models
@@ -75,4 +93,9 @@ weights <- bayesweight(trtmodel.list = list(
                        seed = 890123,
                        parallel = FALSE)
 summary(weights$weights)
+}
+\references{
+Saarela, O., Stephens, D. A., Moodie, E. E. M., and Klein, M. B.
+  (2015). On Bayesian estimation of marginal structural models.
+  Biometrics, 71(2), 279--288. doi:10.1111/biom.12269.
 }
