@@ -43,4 +43,7 @@ test_that("bayesweight works with no errors", {
 
   # Check that weights are non-negative
   expect_true(all(weights$weights >= 0))
+  expect_equal(dim(weights$weights_visit), c(nrow(testdata), 2L))
+  expect_equal(colnames(weights$weights_visit), c("visit1", "visit2"))
+  expect_equal(as.vector(weights$weights_visit[, 2]), weights$weights)
 })

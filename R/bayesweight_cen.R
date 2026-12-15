@@ -12,7 +12,12 @@
 #' @param seed Starting seed for the JAGS model. The default is NULL.
 #' @param parallel Logical scalar indicating whether to run the MCMC chains in parallel. The default is TRUE.
 #'
-#' @return A list of the calculated weights and the JAGS model where "weights" is a vector of posterior mean weights, computed by taking the average of the weights across all MCMC iterations and `model_string` is a character of the JAGS model based on the input of "trtmodel.list".
+#' @return A list containing `weights`, the posterior mean cumulative treatment
+#'   and censoring weights through the last visit; `weights_visit`, a matrix with
+#'   one row per unit and one column per visit, containing posterior means of
+#'   cumulative weights through that visit; and `model_string`, the generated
+#'   JAGS model. The last column of `weights_visit` equals `weights`. Row order
+#'   matches `data`; weights after follow-up ends are `NA`.
 #'
 #' @importFrom R2jags jags
 #' @importFrom coda mcmc as.mcmc geweke.diag
@@ -376,7 +381,24 @@ bayesweight_cen <- function(trtmodel.list,
     # follow-up at visit v, so A1[i], L1_2[i], A2[i], ... refer to the same
     # person once NAs are dropped below.
     trt_vars <- sapply(variable_info_trt, function(info) info$response)
-    n_observed <- rowSums(!is.na(data[, trt_vars, drop = FALSE]))
+    observed <- !is.na(data[, trt_vars, drop = FALSE])
+    if (any(!observed[, 1]) || any(vapply(seq_len(nrow(data)), function(i) {
+      any(diff(as.integer(observed[i, ])) > 0)
+    }, logical(1)))) stop("Treatment follow-up must be monotone and start at visit 1.")
+    for (v in seq_along(variable_info_trt)) {
+      at_visit <- observed[, v]
+      if (!any(at_visit)) stop("Each treatment visit must have at least one observed unit.")
+      needed <- variable_info_trt[[v]]$predictors
+      cen_idx <- v - shift
+      if (cen_idx >= 1 && cen_idx <= n_cen) {
+        needed <- c(needed, variable_info_cen[[cen_idx]]$response,
+                     variable_info_cen[[cen_idx]]$predictors)
+      }
+      if (anyNA(data[at_visit, unique(needed), drop = FALSE])) {
+        stop("Treatment and censoring model variables must be observed in every followed interval.")
+      }
+    }
+    n_observed <- rowSums(observed)
     data <- data[order(n_observed, decreasing = TRUE), , drop = FALSE]
 
     # Initialize the list to pass to JAGS
@@ -575,7 +597,17 @@ bayesweight_cen <- function(trtmodel.list,
   weights <- (numerator_trt / denominator_trt) * (numerator_cen / denominator_cen)
   wmean <- colMeans(weights)
 
+  # Include remaining-uncensored probabilities through the current interval.
+  cumulative <- matrix(1, nrow = n_posterior, ncol = n_obs)
+  weights_visit <- matrix(NA_real_, nrow = n_obs, ncol = n_visits)
+  for (v in seq_len(n_visits)) {
+    ratio <- (psm[v, , ] / psc[v, , ]) * (csm[v, , ] / csc[v, , ])
+    cumulative <- cumulative * matrix(ratio, nrow = n_posterior, ncol = n_obs)
+    weights_visit[, v] <- colMeans(cumulative)
+  }
+  colnames(weights_visit) <- paste0("visit", seq_len(n_visits))
+
   # Return the weights and the model string
-  return(list(weights = wmean, model_string = model_str))
+  return(list(weights = wmean, weights_visit = weights_visit, model_string = model_str))
 
 }

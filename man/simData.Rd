@@ -10,7 +10,7 @@ simData(
   covariate_counts = rep(2, n_visits),
   amodel,
   ymodel,
-  y_type = c("binary", "continuous"),
+  y_type = c("binary", "continuous", "survival"),
   right_censor = FALSE,
   cmodel = NULL,
   seed = NULL
@@ -27,9 +27,12 @@ simData(
 for the logistic model of treatment `Aj` on covariates (and `A_prev` for j > 1).}
 
 \item{ymodel}{Named numeric vector. Coefficients for the end-of-study outcome model.
-If `y_type = "binary"`, a logistic model is used; if `"continuous"`, a linear model with Gaussian noise.}
+If `y_type = "binary"`, a logistic model is used; if `"continuous"`, a linear model with Gaussian noise.
+For `y_type = "survival"`, supply a list with one named coefficient vector
+per visit for the logistic event hazard on visit-specific covariates,
+`A_prev` (after visit 1), and current treatment `A`.}
 
-\item{y_type}{Character. One of "binary" or "continuous".}
+\item{y_type}{Character. One of "binary", "continuous", or "survival".}
 
 \item{right_censor}{Logical. If TRUE, generates `Cj` using `cmodel` at each visit.}
 
@@ -40,10 +43,14 @@ at each visit, regressing `Cj` on covariates and current `Aj`.}
 }
 \value{
 A `data.frame` with columns `Lk_j`, `Aj`, optional `Cj`, and `Y`.
+  For survival outcomes, `Y1`, ..., `Yn_visits` replace the final `Y` column.
 }
 \description{
 This function simulates repeated measurements of normally-distributed covariates,
-binary treatments, and an end-of-study outcome for longitudinal causal analyses.
+binary treatments, and end-of-study or first-event outcomes for longitudinal causal analyses.
 When `right_censor = TRUE`, a right-censoring indicator `Cj` is generated at each visit:
 if `Cj = 1`, all subsequent `L`, `A`, and `Y` values are set to `NA`.
+For survival outcomes, `Yj` indicates a first event in interval j. Censoring
+occurs before event ascertainment within the interval; after the first event,
+all subsequent measurements are `NA`.
 }

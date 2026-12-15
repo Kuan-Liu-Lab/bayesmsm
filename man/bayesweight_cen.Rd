@@ -36,7 +36,12 @@ bayesweight_cen(
 \item{parallel}{Logical scalar indicating whether to run the MCMC chains in parallel. The default is TRUE.}
 }
 \value{
-A list of the calculated weights and the JAGS model where "weights" is a vector of posterior mean weights, computed by taking the average of the weights across all MCMC iterations and `model_string` is a character of the JAGS model based on the input of "trtmodel.list".
+A list containing `weights`, the posterior mean cumulative treatment
+  and censoring weights through the last visit; `weights_visit`, a matrix with
+  one row per unit and one column per visit, containing posterior means of
+  cumulative weights through that visit; and `model_string`, the generated
+  JAGS model. The last column of `weights_visit` equals `weights`. Row order
+  matches `data`; weights after follow-up ends are `NA`.
 }
 \description{
 This function estimates Bayesian importance sampling weights for treatment models and censoring models across multiple time points via JAGS

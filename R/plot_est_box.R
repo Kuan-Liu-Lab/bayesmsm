@@ -56,17 +56,12 @@ plot_est_box <- function(input, ...) {
     stop("Input must be a data frame or a model object containing 'bootdata'.")
   }
 
-  # Identify if the family is binomial to include RR and OR
-  is_binomial <- "RR" %in% names(bootdata) && "OR" %in% names(bootdata)
-
   # Validate bootdata
   required_columns <- c("effect_comparator", "effect_reference", "RD")
-  if (is_binomial) {
-    required_columns <- c(required_columns, "RR", "OR")
-  }
   if (!all(required_columns %in% names(bootdata))) {
     stop("bootdata must contain 'effect_comparator', 'effect_reference', and 'RD' columns.")
   }
+  required_columns <- c(required_columns, intersect(c("RR", "OR"), names(bootdata)))
 
   # Calculate means and confidence intervals
   means <- sapply(bootdata[required_columns], mean)

@@ -3,7 +3,7 @@
 #' This function estimates Bayesian importance sampling weights for time-varying treatment effects using specified models for each treatment time point via JAGS
 #'
 #' @param trtmodel.list A list of formulas corresponding to each time point with the time-specific treatment variable on the left hand side and pre-treatment covariates to be balanced on the right hand side. The formulas must be in temporal order, and must contain all covariates to be balanced at that time point. Use additive numeric covariates; create any transformed or interaction columns in `data` before specifying the formulas.
-#' @param data A data set in the form of a data frame containing the variables in "trtmodel.list". This must be a wide data set with exactly one row per unit.
+#' @param data A data set in the form of a data frame containing the variables in "trtmodel.list". This must be a wide data set with exactly one row per unit. Measurements after a first event may be `NA`; follow-up must be monotone.
 #' @param n.chains Integer specifying the number of MCMC chains to run. Set to 1 for non-parallel computation. For parallel computation, it is required to use at least 2 chains. The default is 2.
 #' @param n.iter Integer specifying the total number of iterations for each chain (including burn-in). The default is 25000.
 #' @param n.burnin Integer specifying the number of burn-in iterations for each chain. The default is 15000.
@@ -11,7 +11,11 @@
 #' @param seed Starting seed for the JAGS model. The default is NULL.
 #' @param parallel Logical scalar indicating whether to run the MCMC chains in parallel. The default is TRUE.
 #'
-#' @return A list of the calculated weights and the JAGS model, where `weights` is a vector of posterior mean weights, computed by taking the average of the weights across all MCMC iterations and `model_string` is a character of the JAGS model based on the input of `trtmodel.list`.
+#' @return A list containing `weights`, the posterior mean cumulative weights
+#'   through the last visit; `weights_visit`, a matrix with one row per unit and
+#'   one column per visit, containing posterior means of cumulative weights
+#'   through that visit; and `model_string`, the generated JAGS model.
+#'   The last column of `weights_visit` equals `weights`.
 #'
 #' @importFrom R2jags jags
 #' @importFrom coda mcmc as.mcmc geweke.diag
@@ -124,6 +128,8 @@ bayesweight <- function(trtmodel.list,
 
   trtmodel <- extract_variables_list(trtmodel.list)
   trtmodel_s <- extract_variables_list(trtmodel.list_s)
+  trt_vars <- vapply(trtmodel, function(info) info$response, character(1))
+  has_dropout <- anyNA(data[, trt_vars, drop = FALSE])
 
   # Function to generate and write the JAGS model
   write_jags_model <- function(trtmodel.list) {
@@ -131,13 +137,14 @@ bayesweight <- function(trtmodel.list,
     var_info <- lapply(trtmodel.list, extract_variables_list)
 
     # Start writing the model string
-    model_string <- "model{\n#N = nobs\nfor(i in 1:N){\n"
+    model_string <- if (has_dropout) "model{\n" else "model{\n#N = nobs\nfor(i in 1:N){\n"
 
     # Process each visit
     for (v in seq_along(var_info)) {
       visit <- var_info[[v]]
       response <- visit$response
       predictors <- visit$predictors
+      if (has_dropout) model_string <- paste0(model_string, "for(i in 1:N", v, "){\n")
 
       # Marginal treatment assignment model
       model_string <- paste0(model_string,
@@ -166,6 +173,7 @@ bayesweight <- function(trtmodel.list,
         model_string <- paste0(model_string, " + b", v, p, "*", predictors[p], "[i]")
       }
       model_string <- paste0(model_string, ")\n")
+      if (has_dropout) model_string <- paste0(model_string, "}\n")
     }
 
     # Use the probability of the treatment received in the exported JAGS weights.
@@ -175,6 +183,9 @@ bayesweight <- function(trtmodel.list,
     }
 
     # Close loop and add priors
+    if (has_dropout) {
+      model_string <- paste0(model_string, "for(i in 1:N", length(var_info), "){\n")
+    }
     model_string <- paste0(model_string, "\n# export quantity in full posterior specification;\n",
                            "w[i] <- (", paste(vapply(var_info, function(info) observed_probability(paste0(info$response, "s")), character(1)), collapse = "*"),
                            ")/(", paste(vapply(var_info, function(info) observed_probability(info$response), character(1)), collapse = "*"), ")\n}\n\n#prior;\n")
@@ -236,22 +247,43 @@ bayesweight <- function(trtmodel.list,
   prepare_jags_data <- function(data, trtmodel.list) {
     # Extract variable information from formulas
     variable_info <- lapply(trtmodel.list, extract_variables_list)
+    if (has_dropout) {
+      observed <- !is.na(data[, trt_vars, drop = FALSE])
+      if (any(!observed[, 1]) || any(vapply(seq_len(nrow(data)), function(i) {
+        any(diff(as.integer(observed[i, ])) > 0)
+      }, logical(1)))) stop("Treatment follow-up must be monotone and start at visit 1.")
+      for (info in variable_info) {
+        at_visit <- !is.na(data[[info$response]])
+        if (anyNA(data[at_visit, info$predictors, drop = FALSE])) {
+          stop("Treatment predictors must be observed in every followed interval.")
+        }
+      }
+      data <- data[order(rowSums(observed), decreasing = TRUE), , drop = FALSE]
+    }
 
     # Initialize the list to pass to JAGS
-    jags.data <- list(N = nrow(data))
+    jags.data <- if (has_dropout) list() else list(N = nrow(data))
 
     # Loop over each formula to add necessary variables
-    for (info in variable_info) {
+    for (v in seq_along(variable_info)) {
+      info <- variable_info[[v]]
       response <- info$response
       predictors <- info$predictors
 
       # Add response and its 's' version
-      jags.data[[response]] <- data[[response]]
-      jags.data[[paste0(response, "s")]] <- data[[response]]  # Assume treatment assignment variable is same as response
+      values <- data[[response]]
+      if (has_dropout) {
+        values <- values[!is.na(values)]
+        if (!length(values)) stop("Each treatment visit must have at least one observed unit.")
+        jags.data[[paste0("N", v)]] <- length(values)
+      }
+      jags.data[[response]] <- values
+      jags.data[[paste0(response, "s")]] <- values
 
       # Add predictors
       for (predictor in predictors) {
-        jags.data[[predictor]] <- data[[predictor]]
+        values <- data[[predictor]]
+        jags.data[[predictor]] <- if (has_dropout) values[!is.na(values)] else values
       }
     }
 
@@ -390,7 +422,16 @@ bayesweight <- function(trtmodel.list,
   # Mean weight across all observations
   wmean <- colMeans(weights)
 
+  # Average cumulative products over posterior draws for each unit and visit.
+  cumulative <- matrix(1, nrow = n_posterior, ncol = n_obs)
+  weights_visit <- matrix(NA_real_, nrow = n_obs, ncol = n_visits)
+  for (v in seq_len(n_visits)) {
+    cumulative <- cumulative * matrix(psm[v, , ] / psc[v, , ], nrow = n_posterior, ncol = n_obs)
+    weights_visit[, v] <- colMeans(cumulative)
+  }
+  colnames(weights_visit) <- paste0("visit", seq_len(n_visits))
+
   # Return the weights and the model string
-  return(list(weights = wmean, model_string = model_str))
+  return(list(weights = wmean, weights_visit = weights_visit, model_string = model_str))
 
 }

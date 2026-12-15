@@ -26,6 +26,13 @@ test_that("treatment weights use the probability of each observed treatment", {
   }, numeric(nrow(dat)))
 
   expect_equal(result$weights, rowMeans(expected_weights(posterior)), tolerance = 1e-12)
+  first_visit <- vapply(seq_len(nrow(posterior)), function(j) {
+    b <- posterior[j, ]
+    dbinom(dat$A1, 1, plogis(b["bs10"])) /
+      dbinom(dat$A1, 1, plogis(b["b10"] + b["b11"] * dat$L1))
+  }, numeric(nrow(dat)))
+  expect_equal(as.vector(result$weights_visit[, 1]), rowMeans(first_visit), tolerance = 1e-12)
+  expect_equal(as.vector(result$weights_visit[, 2]), result$weights, tolerance = 1e-12)
 
   # The returned JAGS model must compute the same weights as the R code.
   con <- textConnection(result$model_string)
@@ -55,6 +62,9 @@ test_that("both weighting functions handle intercept-only treatment models", {
   result_cen <- bayesweight_cen(list(A1 ~ 1), list(), dat,
                                 n.chains = 1, parallel = FALSE)
   expect_equal(result_cen$weights, expected, tolerance = 1e-12)
+  expect_equal(dim(result$weights_visit), c(nrow(dat), 1L))
+  expect_equal(as.vector(result$weights_visit[, 1]), expected, tolerance = 1e-12)
+  expect_equal(result_cen$weights_visit, result$weights_visit, tolerance = 1e-12)
 })
 
 test_that("censoring weights preserve histories and use survival probabilities", {
@@ -108,6 +118,14 @@ test_that("censoring weights preserve histories and use survival probabilities",
 
   expect_equal(result$weights, rowMeans(expected), tolerance = 1e-12)
   expect_equal(which(is.na(result$weights)), c(1L, 4L))
+  first_visit <- vapply(seq_len(nrow(posterior)), function(j) {
+    b <- posterior[j, ]
+    dbinom(dat$A1, 1, plogis(b["bs10"])) * dbinom(0, 1, plogis(b["ts10"])) /
+      (dbinom(dat$A1, 1, plogis(b["b10"] + b["b11"] * dat$L1)) *
+         dbinom(0, 1, plogis(b["s10"] + b["s11"] * dat$L1 + b["s12"] * dat$A1)))
+  }, numeric(nrow(dat)))
+  expect_equal(as.vector(result$weights_visit[, 1]), rowMeans(first_visit), tolerance = 1e-12)
+  expect_equal(as.vector(result$weights_visit[, 2]), result$weights, tolerance = 1e-12)
 })
 
 test_that("late-starting censoring models condition on earlier treatments", {
@@ -134,4 +152,19 @@ test_that("late-starting censoring models condition on earlier treatments", {
   }, numeric(nrow(dat)))
 
   expect_equal(result$weights, rowMeans(expected), tolerance = 1e-12)
+})
+
+test_that("intermittent missing model variables cannot shift JAGS subject histories", {
+  dat <- data.frame(A1 = c(0, 1, 0), A2 = c(1, NA, 0),
+                     L1 = c(0.1, 0.2, 0.3), L2 = c(NA, NA, 0.4),
+                     C1 = c(0, 0, 0), C2 = c(0, NA, 0))
+  trt <- list(A1 ~ L1, A2 ~ L2 + A1)
+  cen <- list(C1 ~ L1, C2 ~ L2 + A2)
+  expect_error(bayesweight(trt, dat, n.chains = 1, parallel = FALSE), "predictors must be observed")
+  expect_error(bayesweight_cen(trt, cen, dat, n.chains = 1, parallel = FALSE),
+               "variables must be observed")
+  dat$L2[1] <- 0.5
+  dat$C2[1] <- NA
+  expect_error(bayesweight_cen(trt, cen, dat, n.chains = 1, parallel = FALSE),
+               "variables must be observed")
 })

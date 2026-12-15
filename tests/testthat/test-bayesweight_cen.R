@@ -63,4 +63,6 @@ test_that("bayesweight_cen works with no errors", {
 
   # Check that weights are non-negative
   expect_true(all(na.omit(weights_cen$weights) >= 0))
+  expect_equal(dim(weights_cen$weights_visit), c(nrow(testdata), 2L))
+  expect_equal(as.vector(weights_cen$weights_visit[, 2]), weights_cen$weights)
 })

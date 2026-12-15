@@ -18,7 +18,7 @@ bayesweight(
 \arguments{
 \item{trtmodel.list}{A list of formulas corresponding to each time point with the time-specific treatment variable on the left hand side and pre-treatment covariates to be balanced on the right hand side. The formulas must be in temporal order, and must contain all covariates to be balanced at that time point. Use additive numeric covariates; create any transformed or interaction columns in `data` before specifying the formulas.}
 
-\item{data}{A data set in the form of a data frame containing the variables in "trtmodel.list". This must be a wide data set with exactly one row per unit.}
+\item{data}{A data set in the form of a data frame containing the variables in "trtmodel.list". This must be a wide data set with exactly one row per unit. Measurements after a first event may be `NA`; follow-up must be monotone.}
 
 \item{n.chains}{Integer specifying the number of MCMC chains to run. Set to 1 for non-parallel computation. For parallel computation, it is required to use at least 2 chains. The default is 2.}
 
@@ -33,7 +33,11 @@ bayesweight(
 \item{parallel}{Logical scalar indicating whether to run the MCMC chains in parallel. The default is TRUE.}
 }
 \value{
-A list of the calculated weights and the JAGS model, where `weights` is a vector of posterior mean weights, computed by taking the average of the weights across all MCMC iterations and `model_string` is a character of the JAGS model based on the input of `trtmodel.list`.
+A list containing `weights`, the posterior mean cumulative weights
+  through the last visit; `weights_visit`, a matrix with one row per unit and
+  one column per visit, containing posterior means of cumulative weights
+  through that visit; and `model_string`, the generated JAGS model.
+  The last column of `weights_visit` equals `weights`.
 }
 \description{
 This function estimates Bayesian importance sampling weights for time-varying treatment effects using specified models for each treatment time point via JAGS
