@@ -16,7 +16,8 @@ bayesweight_cen(
   n.burnin = 15000,
   n.thin = 5,
   seed = NULL,
-  parallel = TRUE
+  parallel = TRUE,
+  event = NULL
 )
 ```
 
@@ -46,8 +47,9 @@ bayesweight_cen(
 
   A data set in the form of a data frame containing the variables in
   "trtmodel.list" and "cenmodel.list". This must be a wide data set with
-  exactly one row per unit and monotone censoring: measurements after
-  censoring must be \`NA\`.
+  exactly one row per unit and monotone follow-up. Censoring indicators,
+  and event indicators when supplied, exclude subsequent measurements
+  even if those values are recorded as zeros instead of \`NA\`.
 
 - n.chains:
 
@@ -79,15 +81,47 @@ bayesweight_cen(
   Logical scalar indicating whether to run the MCMC chains in parallel.
   The default is TRUE.
 
+- event:
+
+  Optional character vector naming one first-event indicator column per
+  treatment visit, in temporal order. Events and missing event status
+  end subsequent follow-up, even if post-event measurements contain
+  zeros. Censoring indicators also end subsequent follow-up. If NULL,
+  events must instead be represented by monotone treatment missingness.
+
 ## Value
 
-A list containing \`weights\`, the posterior mean cumulative treatment
-and censoring weights through the last visit; \`weights_visit\`, a
-matrix with one row per unit and one column per visit, containing
-posterior means of cumulative weights through that visit; and
-\`model_string\`, the generated JAGS model. The last column of
-\`weights_visit\` equals \`weights\`. Row order matches \`data\`;
-weights after follow-up ends are \`NA\`.
+A list containing \`weights\`, the posterior-predictive cumulative
+treatment and censoring weights through the last visit;
+\`weights_visit\`, a matrix with one row per unit and one column per
+visit, containing posterior-predictive cumulative weights through that
+visit; and \`model_string\`, the generated JAGS model. The last column
+of \`weights_visit\` equals \`weights\`. Row order matches \`data\`;
+weights after follow-up ends are \`NA\`. \`risk_set\` is a logical
+matrix identifying the units used in the treatment and censoring models
+at each visit.
+
+## Details
+
+Cumulative treatment and remaining-uncensored probabilities are
+multiplied within each posterior draw. The posterior mean joint
+numerator probability is then divided by the posterior mean joint
+denominator probability, following the posterior-predictive weighting
+construction in Saarela et al. (2015), Equation 8. The returned weight
+is not the posterior mean of draw-specific ratios. Computation uses log
+probabilities for numerical stability. The within-interval ordering is
+covariates, treatment, censoring, then event ascertainment. A unit with
+an event or censoring in interval j remains in the assignment models for
+j and is excluded after j. Its censored interval is subsequently
+excluded by \`to_person_period()\`. Supply \`event\` explicitly for
+first-event outcomes to enforce the same event-free risk sets in both
+stages.
+
+## References
+
+Saarela, O., Stephens, D. A., Moodie, E. E. M., and Klein, M. B. (2015).
+On Bayesian estimation of marginal structural models. Biometrics, 71(2),
+279–288. doi:10.1111/biom.12269.
 
 ## Examples
 
@@ -142,5 +176,5 @@ weights_cen <- bayesweight_cen(
 #> Warning: Some parameters have not converged with Geweke index > 1.96. More iterations may be needed.
 summary(weights_cen$weights)
 #>    Min. 1st Qu.  Median    Mean 3rd Qu.    Max.     NAs 
-#>  0.4689  0.7050  0.8995  1.2583  1.4788  5.0904      10 
+#>  0.4421  0.6419  0.7795  0.9343  1.1325  2.7590      10 
 ```

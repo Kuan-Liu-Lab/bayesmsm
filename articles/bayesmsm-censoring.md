@@ -35,8 +35,18 @@
 
 - Installation
 
-  - To install the bayesmsm package, you can use the `devtools` package
-    to install it directly from GitHub.
+  - Install JAGS separately, then install the released R package from
+    CRAN.
+
+``` r
+
+install.packages("bayesmsm")
+```
+
+``` r
+
+library(bayesmsm)
+```
 
 ## Simulated longitudinal observational data with right-censoring
 
@@ -171,7 +181,7 @@ weights_cen <- bayesweight_cen(
 
 summary(weights_cen$weights)
 #>    Min. 1st Qu.  Median    Mean 3rd Qu.    Max.     NAs 
-#>  0.3843  0.7416  0.9680  1.1730  1.3970  4.7100      25
+#>  0.3731  0.7003  0.8575  0.9785  1.1525  2.9486      25
 ```
 
 Similarly, the function will automatically run MCMC with JAGS based on
@@ -179,6 +189,12 @@ the specified treatment and censoring model inputs, generating a JAGS
 model string as part of the function output. The function returns a list
 containing the updated weights for subject-specific treatment and
 censoring effects as well as the JAGS model.
+
+The weight is the ratio of posterior mean cumulative numerator and
+denominator probabilities, with treatment and remaining-uncensored
+probabilities multiplied within each draw. It is not the mean of
+draw-specific weight ratios. This same posterior-predictive calculation
+is used for end-of-study and survival outcomes.
 
 - We can print and view the JAGS model stored in `model_string` from the
   above function output:
@@ -303,24 +319,24 @@ model <- bayesmsm(ymodel = Y ~ A1 + A2,
   ncore = 2)
 str(model)
 #> List of 12
-#>  $ RD_mean    : num 0.333
-#>  $ RR_mean    : num 3.56
-#>  $ OR_mean    : num 8.26
-#>  $ RD_sd      : num 0.184
-#>  $ RR_sd      : num 3.35
-#>  $ OR_sd      : num 11.1
-#>  $ RD_quantile: Named num [1:2] -0.0635 0.6464
+#>  $ RD_mean    : num 0.326
+#>  $ RR_mean    : num 3.35
+#>  $ OR_mean    : num 7.57
+#>  $ RD_sd      : num 0.181
+#>  $ RR_sd      : num 2.93
+#>  $ OR_sd      : num 9.6
+#>  $ RD_quantile: Named num [1:2] -0.0594 0.6397
 #>   ..- attr(*, "names")= chr [1:2] "2.5%" "97.5%"
-#>  $ RR_quantile: Named num [1:2] 0.843 11.6
+#>  $ RR_quantile: Named num [1:2] 0.853 10.335
 #>   ..- attr(*, "names")= chr [1:2] "2.5%" "97.5%"
-#>  $ OR_quantile: Named num [1:2] 0.762 39.511
+#>  $ OR_quantile: Named num [1:2] 0.775 33.854
 #>   ..- attr(*, "names")= chr [1:2] "2.5%" "97.5%"
 #>  $ bootdata   :'data.frame': 50 obs. of  5 variables:
-#>   ..$ effect_reference : num [1:50] 0.211 0.502 0.137 0.118 0.152 ...
-#>   ..$ effect_comparator: num [1:50] 0.755 0.522 0.668 0.538 0.521 ...
-#>   ..$ RD               : num [1:50] 0.5441 0.0192 0.5312 0.42 0.3698 ...
-#>   ..$ RR               : num [1:50] 3.58 1.04 4.88 4.56 3.44 ...
-#>   ..$ OR               : num [1:50] 11.54 1.08 12.68 8.71 6.1 ...
+#>   ..$ effect_reference : num [1:50] 0.223 0.494 0.14 0.126 0.161 ...
+#>   ..$ effect_comparator: num [1:50] 0.755 0.518 0.66 0.544 0.521 ...
+#>   ..$ RD               : num [1:50] 0.5316 0.0245 0.5197 0.4179 0.36 ...
+#>   ..$ RR               : num [1:50] 3.38 1.05 4.71 4.31 3.23 ...
+#>   ..$ OR               : num [1:50] 10.71 1.1 11.9 8.25 5.66 ...
 #>  $ reference  : num [1:2] 0 0
 #>  $ comparator : num [1:2] 1 1
 ```
@@ -339,12 +355,12 @@ comparator levels chosen by the user.
 ``` r
 
 summary_bayesmsm(model)
-#>                 mean         sd        2.5%      97.5%
-#> Reference  0.2255681  0.1100931  0.06197846  0.4573977
-#> Comparator 0.5581098  0.1113596  0.33730956  0.7541151
-#> RD         0.3325418  0.1842595 -0.06347778  0.6464386
-#> RR         3.5643226  3.3494380  0.84327965 11.6000504
-#> OR         8.2588506 11.1265934  0.76193306 39.5112024
+#>                 mean        sd        2.5%      97.5%
+#> Reference  0.2308775 0.1064354  0.06975777  0.4487954
+#> Comparator 0.5572802 0.1109949  0.33486367  0.7541351
+#> RD         0.3264028 0.1807125 -0.05938066  0.6397158
+#> RR         3.3452119 2.9301543  0.85307227 10.3348609
+#> OR         7.5716141 9.6023085  0.77470540 33.8537744
 ```
 
 ## Visualization functions: `plot_ATE`, `plot_APO`, `plot_est_box`
@@ -361,7 +377,7 @@ Similarly, we can use the built-in functions as well as
 plot_ATE(model)
 ```
 
-![](bayesmsm-censoring_files/figure-html/unnamed-chunk-8-1.png)
+![](bayesmsm-censoring_files/figure-html/unnamed-chunk-9-1.png)
 
 - Plotting the Average Potential Outcome (APO)
   - The `plot_APO` function plots the estimated APO for both the
@@ -372,14 +388,14 @@ plot_ATE(model)
 plot_APO(model, effect_type = "effect_comparator")
 ```
 
-![](bayesmsm-censoring_files/figure-html/unnamed-chunk-9-1.png)
+![](bayesmsm-censoring_files/figure-html/unnamed-chunk-10-1.png)
 
 ``` r
 
 plot_APO(model, effect_type = "effect_reference")
 ```
 
-![](bayesmsm-censoring_files/figure-html/unnamed-chunk-9-2.png)
+![](bayesmsm-censoring_files/figure-html/unnamed-chunk-10-2.png)
 
 - Plotting the Distribution of Estimated Treatment Effects
   - The `plot_est_box` function generates an error bar plot of the
@@ -391,7 +407,7 @@ plot_APO(model, effect_type = "effect_reference")
 plot_est_box(model)
 ```
 
-![](bayesmsm-censoring_files/figure-html/unnamed-chunk-10-1.png)
+![](bayesmsm-censoring_files/figure-html/unnamed-chunk-11-1.png)
 
 ## Reference
 

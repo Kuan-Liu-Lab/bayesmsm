@@ -5,13 +5,19 @@ When `right_censor = TRUE`, a right-censoring indicator `Cj` is generated at eac
 if `Cj = 1`, all subsequent `L`, `A`, and `Y` values are set to `NA`.
 For survival outcomes, `Yj` indicates a first event in interval j. Censoring
 occurs before event ascertainment within the interval; after the first event,
-all subsequent measurements are `NA`."><meta property="og:description" content="This function simulates repeated measurements of normally-distributed covariates,
+all subsequent measurements are `NA`.
+Each interval follows the ordering covariates, treatment, censoring, then event.
+`lmodel` can introduce effects of earlier treatment on later confounders;
+`A_prev` in a survival `ymodel` introduces treatment carryover on the event hazard."><meta property="og:description" content="This function simulates repeated measurements of normally-distributed covariates,
 binary treatments, and end-of-study or first-event outcomes for longitudinal causal analyses.
 When `right_censor = TRUE`, a right-censoring indicator `Cj` is generated at each visit:
 if `Cj = 1`, all subsequent `L`, `A`, and `Y` values are set to `NA`.
 For survival outcomes, `Yj` indicates a first event in interval j. Censoring
 occurs before event ascertainment within the interval; after the first event,
-all subsequent measurements are `NA`."></head><body>
+all subsequent measurements are `NA`.
+Each interval follows the ordering covariates, treatment, censoring, then event.
+`lmodel` can introduce effects of earlier treatment on later confounders;
+`A_prev` in a survival `ymodel` introduces treatment carryover on the event hazard."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -19,7 +25,7 @@ all subsequent measurements are `NA`."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">bayesmsm</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -58,7 +64,10 @@ When `right_censor = TRUE`, a right-censoring indicator `Cj` is generated at eac
 if `Cj = 1`, all subsequent `L`, `A`, and `Y` values are set to `NA`.
 For survival outcomes, `Yj` indicates a first event in interval j. Censoring
 occurs before event ascertainment within the interval; after the first event,
-all subsequent measurements are `NA`.</p>
+all subsequent measurements are `NA`.
+Each interval follows the ordering covariates, treatment, censoring, then event.
+`lmodel` can introduce effects of earlier treatment on later confounders;
+`A_prev` in a survival `ymodel` introduces treatment carryover on the event hazard.</p>
     </div>
 
     <div class="section level2">
@@ -72,7 +81,8 @@ all subsequent measurements are `NA`.</p>
 <span>  y_type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"binary"</span>, <span class="st">"continuous"</span>, <span class="st">"survival"</span><span class="op">)</span>,</span>
 <span>  right_censor <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  cmodel <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  seed <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  lmodel <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -120,6 +130,16 @@ at each visit, regressing `Cj` on covariates and current `Aj`.</p></dd>
 
 <dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>
 <dd><p>Integer. Optional random seed.</p></dd>
+
+
+<dt id="arg-lmodel">lmodel<a class="anchor" aria-label="anchor" href="#arg-lmodel"></a></dt>
+<dd><p>Optional list with one element per visit, each a list of named
+coefficient vectors for that visit's covariates. Coefficients give Gaussian
+conditional means (innovation standard deviation 1) using `(Intercept)`,
+previously generated wide-format columns, and `A_prev` after visit 1.
+For example, a visit-2 covariate can use `c("A_prev" = 0.8, "L1_1" = 0.4)`
+to simulate treatment-confounder feedback. NULL retains independent standard
+normal covariates and preserves the existing simulation behavior.</p></dd>
 
 </dl></div>
     <div class="section level2">

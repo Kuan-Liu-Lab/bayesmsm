@@ -67,6 +67,37 @@ the treatment effect.
   - `simData(y_type = "survival")`: Generates discrete-time survival
     outcomes.
 
+## Treatment timing and the risk set
+
+An interval in these examples has the ordering
+
+``` math
+L_j \longrightarrow A_j \longrightarrow C_j \longrightarrow Y_j.
+```
+
+Covariates are measured before treatment; treatment is assigned before
+the interval’s event is assessed. At interval j, the assignment models
+include only people without an earlier event or censoring. An event in j
+ends follow-up after j. Censoring in j is modeled using the treatment
+and covariates in j, but that interval contributes no outcome row
+because its event status was not ascertained. Pass the event columns to
+the weighting function, not just to the reshaping function. Post-event
+values coded as zero must not re-enter the assignment models.
+
+If a clinic assesses event status at visit j and only then decides
+treatment, the treatment for the event interval ending at j is the
+previous treatment. Reindex the data so the exposure and its
+pre-treatment confounders precede the outcome; align the cumulative
+weights to those treatment decisions as well. Changing only the outcome
+formula to a lagged exposure does not correct weights computed for a
+different exposure interval.
+
+Saarela et al. (2015), Section 6, illustrate pooled logistic survival
+analysis with visit-specific cumulative weights and follow-up ending at
+the first event. Their application lags laboratory covariates to
+maintain temporal order. That example is a useful guide to aligning
+recorded visits with exposure intervals.
+
 ## Simulated longitudinal data with a discrete-time survival outcome
 
 We simulate **1000** individuals over **5** visits. At each visit, two
@@ -161,6 +192,7 @@ weights_surv <- bayesweight_cen(
     C4 ~ L1_4 + L2_4 + A4,
     C5 ~ L1_5 + L2_5 + A5),
   data = simdat_surv,
+  event = paste0("Y", 1:5),
   n.chains = 1,
   n.iter = 2000,
   n.burnin = 1000,
@@ -169,23 +201,45 @@ weights_surv <- bayesweight_cen(
   parallel = FALSE)
 
 round(head(weights_surv$weights_visit), 3)
+colSums(weights_surv$risk_set)
 ```
 
     #>      visit1 visit2 visit3 visit4 visit5
-    #> [1,]  0.783  0.646  0.534  0.454  0.254
-    #> [2,]  1.435     NA     NA     NA     NA
-    #> [3,]  0.798     NA     NA     NA     NA
-    #> [4,]  1.060  0.624     NA     NA     NA
-    #> [5,]  0.530  0.329     NA     NA     NA
-    #> [6,]  1.055  0.873  0.694     NA     NA
+    #> [1,]  0.781  0.641  0.529  0.445  0.249
+    #> [2,]  1.426     NA     NA     NA     NA
+    #> [3,]  0.795     NA     NA     NA     NA
+    #> [4,]  1.059  0.622     NA     NA     NA
+    #> [5,]  0.529  0.327     NA     NA     NA
+    #> [6,]  1.046  0.863  0.681     NA     NA
+    #> visit1 visit2 visit3 visit4 visit5
+    #>   1000    809    659    551    453
 
 - `weights_visit` has one row per person and one column per visit.
-  Column j is the posterior mean of the cumulative treatment weight
-  through visit j multiplied by the cumulative censoring weight through
-  interval j. This is the weight for that person’s row for interval j.
-  It is `NA` after a person stops being followed.
+  Column j is the ratio of the posterior mean cumulative numerator
+  probability to the posterior mean cumulative denominator probability
+  through interval j. Treatment and remaining-uncensored probabilities
+  are included inside each cumulative product. This is the weight for
+  that person’s row for interval j. It is `NA` after follow-up ends.
 - `bayesweight` returns `weights_visit` in the same way when there is no
   censoring.
+- `risk_set` records which people were used in the treatment and
+  censoring models at each visit. An event or censoring in j excludes
+  the person after j;
+  [`to_person_period()`](https://kuan-liu-lab.github.io/bayesmsm/reference/to_person_period.md)
+  also excludes the current censored interval from the outcome analysis.
+
+Writing $`N_{ij}^{(s)}`$ and $`D_{ij}^{(s)}`$ for the cumulative
+numerator and denominator probabilities in draw s, the estimator is
+
+``` math
+\widehat{SW}_{ij} =
+\frac{S^{-1}\sum_s N_{ij}^{(s)}}{S^{-1}\sum_s D_{ij}^{(s)}}.
+```
+
+This follows the posterior-predictive ratio in Saarela et al. (2015),
+Equation 8, and Zou et al. (2026), Equation 10. It differs from
+averaging $`N_{ij}^{(s)}/D_{ij}^{(s)}`$. The change also applies to
+end-of-study outcomes.
 
 This illustrative 2,000-iteration, single-chain run flagged some Geweke
 diagnostics. Assess convergence with longer runs and multiple chains
@@ -207,14 +261,14 @@ head(longdat, 8)
 ```
 
     #>   id time event A   weights
-    #> 1  1    1     0 1 0.7833557
-    #> 2  1    2     0 1 0.6455403
-    #> 3  1    3     0 1 0.5340512
-    #> 4  1    4     0 0 0.4540980
-    #> 5  1    5     0 0 0.2537309
-    #> 6  4    1     0 0 1.0604666
-    #> 7  4    2     1 0 0.6240790
-    #> 8  5    1     0 1 0.5296022
+    #> 1  1    1     0 1 0.7814088
+    #> 2  1    2     0 1 0.6406306
+    #> 3  1    3     0 1 0.5293518
+    #> 4  1    4     0 0 0.4448741
+    #> 5  1    5     0 0 0.2485822
+    #> 6  4    1     0 0 1.0587024
+    #> 7  4    2     1 0 0.6218815
+    #> 8  5    1     0 1 0.5285901
 
 Person 1 is followed through all 5 intervals without an event. Person 4
 has their first event in interval 2 and contributes the outcomes 0, 1.
@@ -280,10 +334,10 @@ summary_bayesmsm(model_surv)
 ```
 
     #>                  mean         sd       2.5%      97.5%
-    #> Reference   0.3191064 0.05214308  0.2192544 0.42179392
-    #> Comparator  0.2048930 0.02861641  0.1518962 0.26664237
-    #> RD         -0.1142134 0.06345323 -0.2311463 0.01334788
-    #> RR          0.6630901 0.16409641  0.4210856 1.05889307
+    #> Reference   0.3191681 0.05019998  0.2236714 0.420414631
+    #> Comparator  0.2037444 0.02760899  0.1518948 0.261821273
+    #> RD         -0.1154238 0.06021608 -0.2277046 0.005209715
+    #> RR          0.6569815 0.15316589  0.4269097 1.020282037
 
 - `Reference` and `Comparator` are the posterior mean cumulative risks
   by visit 4 under never and always treated. `RD` and `RR` are the risk
@@ -328,6 +382,15 @@ ggplot(curves, aes(x = time, y = risk, colour = strategy, fill = strategy)) +
 
 ## Other treatment strategies
 
+The simple model `event ~ factor(time) + A` assumes no additional effect
+of earlier treatment on the current counterfactual hazard after
+specifying current treatment. Allowing `factor(time) * A` lets that
+current-treatment effect vary with time; it does not relax the
+treatment-history assumption. When carryover is plausible, include
+lagged or cumulative treatment. Keogh et al. (2023), Section 4.2.1,
+discuss current-treatment, treatment-duration, and treatment-history
+MSMs.
+
 A strategy can change over follow-up. For example, treatment for the
 first two intervals only, compared with never treated, under a model
 that lets the treatment effect vary by interval:
@@ -363,15 +426,134 @@ visit, the two quantiles can coincide; use
 `horizon_quantiles = c(0, 0.75)` to check only the upper follow-up
 bound.
 
+## Carryover and cumulative treatment histories
+
+Here `lagA` is the treatment in the previous interval and `cumA` is the
+number of earlier treated intervals. We assume no treatment before the
+first interval. The histories are formed separately for each person and
+never cross person boundaries.
+
+``` r
+
+longdat <- longdat[order(longdat$id, longdat$time), ]
+longdat$lagA <- ave(longdat$A, longdat$id,
+                     FUN = function(a) c(0, head(a, -1)))
+longdat$cumA <- ave(longdat$A, longdat$id,
+                     FUN = function(a) cumsum(a) - a)
+
+model_carryover <- bayesmsm_surv(
+  event ~ factor(time) + A + lagA,
+  data = longdat, id = "id", time = "time", weights = "weights",
+  reference = list(A = 0, lagA = c(0, 0, 0, 0)),
+  comparator = list(A = 1, lagA = c(0, 1, 1, 1)),
+  horizon = 4, nboot = 500, seed = 74201, parallel = FALSE)
+```
+
+Always treated has `lagA = 0, 1, 1, 1`, because the first interval has
+no earlier treatment. The reference has zero in both columns throughout.
+A model using `cumA` instead would use
+`reference = list(A = 0, cumA = 0)` and
+`comparator = list(A = 1, cumA = 0:3)` at horizon 4. For a changing
+treatment strategy, derive its own lags and cumulative counts from that
+same strategy.
+[`bayesmsm_surv()`](https://kuan-liu-lab.github.io/bayesmsm/reference/bayesmsm_surv.md)
+does not update these derived columns automatically.
+
+An exact two-visit regression example included with the package has a
+first interval risk of 0.10 for everyone. The second-interval risk is
+0.35 after an untreated first interval and 0.15 after a treated first
+interval, independently of current treatment. The true
+sustained-treatment RD is $`0.9(0.15 - 0.35) = -0.18`$. A model
+containing current and lagged treatment recovers -0.18; the
+current-treatment-only model returns zero in this balanced example.
+Correct weights do not compensate for omitting the needed history.
+
+## Simulating treatment-confounder feedback
+
+The optional `lmodel` argument makes later confounders depend on earlier
+treatment. In the following example,
+$`L_{1,2} = 0.8 A_1 + 0.4 L_{1,1} + \epsilon_2`$ with standard normal
+innovations. That confounder affects both the next treatment and the
+next event. The second event hazard also contains `A_prev`, introducing
+treatment carryover.
+
+``` r
+
+feedback_data <- simData(
+  n = 1000, n_visits = 2, covariate_counts = c(1, 1),
+  lmodel = list(NULL, list(c("A_prev" = 0.8, "L1_1" = 0.4))),
+  amodel = list(c("(Intercept)" = 0, "L1_1" = 0.6),
+                c("(Intercept)" = 0, "L1_2" = 0.6, "A_prev" = 0.4)),
+  ymodel = list(c("(Intercept)" = -2, "L1_1" = 0.4, "A" = -0.3),
+                c("(Intercept)" = -2, "L1_2" = 0.4, "A" = -0.3, "A_prev" = -0.7)),
+  y_type = "survival", seed = 715)
+feedback_weights <- bayesweight(
+  list(A1 ~ L1_1, A2 ~ L1_2 + A1), data = feedback_data,
+  event = c("Y1", "Y2"), n.chains = 1,
+  n.iter = 2000, n.burnin = 1000, n.thin = 5,
+  seed = 74201, parallel = FALSE)
+feedback_long <- to_person_period(
+  feedback_data, event = c("Y1", "Y2"), treatment = c("A1", "A2"),
+  weights = feedback_weights$weights_visit)
+feedback_long$lagA <- ifelse(feedback_long$time == 1, 0,
+                             feedback_data$A1[feedback_long$id])
+feedback_fit <- bayesmsm_surv(
+  event ~ factor(time) * A + lagA + A:lagA,
+  data = feedback_long, id = "id", time = "time", weights = "weights",
+  reference = list(A = 0, lagA = c(0, 0)),
+  comparator = list(A = 1, lagA = c(0, 1)),
+  horizon = 2, nboot = 500, seed = 74201, parallel = FALSE)
+summary_bayesmsm(feedback_fit)
+```
+
+    #>                  mean         sd       2.5%       97.5%
+    #> Reference   0.2778075 0.03122743  0.2221246  0.34501726
+    #> Comparator  0.1696174 0.01902245  0.1364473  0.20939538
+    #> RD         -0.1081902 0.03557552 -0.1837742 -0.03897165
+    #> RR          0.6178840 0.09678484  0.4503956  0.83824502
+
+The second example uses a saturated treatment-history model for two
+intervals: two possible treatments in interval 1 and four possible
+histories in interval 2. This avoids assuming that marginalizing the
+conditional simulation model leaves a simple common logistic treatment
+effect. The evolving confounder belongs in the treatment model;
+adjusting for it as if it were an unaffected baseline covariate would
+change the causal question.
+
+A separate maintainer validation used 30 data sets of 2,000 people per
+scenario. The posterior-predictive weights used two independent worker
+chains with 4,000 iterations each (2,000 burn-in; thinning 5). The table
+reports weighted point estimates, with the Dirichlet weights at their
+mean; MCSE is the standard error of the mean RD across the 30 simulated
+data sets.
+
+| Scenario and analysis | True RD | Mean RD | MCSE |
+|----|---:|---:|---:|
+| Carryover, current treatment only, known assignment weights | -0.1800 | -0.0072 | 0.0041 |
+| Carryover, treatment history, known assignment weights | -0.1800 | -0.1875 | 0.0057 |
+| Feedback, treatment history, no weights | -0.0768 | -0.0391 | 0.0035 |
+| Feedback, current treatment only, known assignment weights | -0.0768 | -0.0481 | 0.0037 |
+| Feedback, treatment history, known assignment weights | -0.0768 | -0.0819 | 0.0041 |
+| Feedback, treatment history, posterior-predictive weights | -0.0768 | -0.0822 | 0.0040 |
+
+The two correctly specified weighted history analyses have mean errors
+within about 1.4 Monte Carlo standard errors of the corresponding
+truths. The reproducible maintainer scripts are in `dev/` in the source
+repository and are excluded from package builds; these simulation runs
+add no CRAN build time.
+
 ## Assumptions
 
 - No competing events: the cumulative risk is $`1 - \prod_j (1 - h_j)`$.
 - Sequential exchangeability for treatment and for censoring given the
   variables in the treatment and censoring models, positivity, and
   consistency.
-- A correctly specified marginal structural model for the hazard.
-  Including `factor(time)` and checking a treatment-by-time interaction
-  helps.
+- A correctly specified marginal structural model for the hazard,
+  including the relevant treatment history. Time interactions alone do
+  not account for carryover.
+- Correct temporal alignment of pre-treatment confounders, treatment,
+  censoring, and event ascertainment; explicit event-free risk sets in
+  the assignment models.
 - Censoring is monotone: once lost to follow-up, a person does not
   return.
 
@@ -390,3 +572,12 @@ bound.
   Estimation of causal effects with repeatedly measured outcomes in a
   Bayesian framework. Statistical Methods in Medical Research, 29(9),
   2507–2519. <https://doi.org/10.1177/0962280219900362>
+- Keogh, R. H., Gran, J. M., Seaman, S. R., Davies, G., &
+  Vansteelandt, S. (2023). Causal inference in survival analysis using
+  longitudinal observational data: Sequential trials and marginal
+  structural models. Statistics in Medicine, 42, 2191–2225.
+  <https://doi.org/10.1002/sim.9718>
+- Zou, Y., Hu, L., Ricciuto, A., Deneau, M., & Liu, K. (2026). Bayesian
+  sensitivity analysis for causal estimation with time-varying
+  unmeasured confounding. Statistics in Medicine, 45, e70481.
+  <https://doi.org/10.1002/sim.70481>

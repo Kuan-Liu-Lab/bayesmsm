@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">bayesmsm</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -156,6 +156,33 @@ survival outcomes.</li>
 </ul>
 </div>
 <div class="section level2">
+<h2 id="treatment-timing-and-the-risk-set">Treatment timing and the risk set<a class="anchor" aria-label="anchor" href="#treatment-timing-and-the-risk-set"></a>
+</h2>
+<p>An interval in these examples has the ordering</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>L</mi><mi>j</mi></msub><mo>→</mo><msub><mi>A</mi><mi>j</mi></msub><mo>→</mo><msub><mi>C</mi><mi>j</mi></msub><mo>→</mo><msub><mi>Y</mi><mi>j</mi></msub><mi>.</mi></mrow><annotation encoding="application/x-tex">L_j \longrightarrow A_j \longrightarrow C_j \longrightarrow Y_j.</annotation></semantics></math></p>
+<p>Covariates are measured before treatment; treatment is assigned
+before the interval’s event is assessed. At interval j, the assignment
+models include only people without an earlier event or censoring. An
+event in j ends follow-up after j. Censoring in j is modeled using the
+treatment and covariates in j, but that interval contributes no outcome
+row because its event status was not ascertained. Pass the event columns
+to the weighting function, not just to the reshaping function.
+Post-event values coded as zero must not re-enter the assignment
+models.</p>
+<p>If a clinic assesses event status at visit j and only then decides
+treatment, the treatment for the event interval ending at j is the
+previous treatment. Reindex the data so the exposure and its
+pre-treatment confounders precede the outcome; align the cumulative
+weights to those treatment decisions as well. Changing only the outcome
+formula to a lagged exposure does not correct weights computed for a
+different exposure interval.</p>
+<p>Saarela et al. (2015), Section 6, illustrate pooled logistic survival
+analysis with visit-specific cumulative weights and follow-up ending at
+the first event. Their application lags laboratory covariates to
+maintain temporal order. That example is a useful guide to aligning
+recorded visits with exposure intervals.</p>
+</div>
+<div class="section level2">
 <h2 id="simulated-longitudinal-data-with-a-discrete-time-survival-outcome">Simulated longitudinal data with a discrete-time survival
 outcome<a class="anchor" aria-label="anchor" href="#simulated-longitudinal-data-with-a-discrete-time-survival-outcome"></a>
 </h2>
@@ -271,6 +298,7 @@ during interval j, before the event is ascertained.</p>
 <span>    <span class="va">C4</span> <span class="op">~</span> <span class="va">L1_4</span> <span class="op">+</span> <span class="va">L2_4</span> <span class="op">+</span> <span class="va">A4</span>,</span>
 <span>    <span class="va">C5</span> <span class="op">~</span> <span class="va">L1_5</span> <span class="op">+</span> <span class="va">L2_5</span> <span class="op">+</span> <span class="va">A5</span><span class="op">)</span>,</span>
 <span>  data <span class="op">=</span> <span class="va">simdat_surv</span>,</span>
+<span>  event <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"Y"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">5</span><span class="op">)</span>,</span>
 <span>  n.chains <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  n.iter <span class="op">=</span> <span class="fl">2000</span>,</span>
 <span>  n.burnin <span class="op">=</span> <span class="fl">1000</span>,</span>
@@ -278,25 +306,48 @@ during interval j, before the event is ascertained.</p>
 <span>  seed <span class="op">=</span> <span class="fl">890123</span>,</span>
 <span>  parallel <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">weights_surv</span><span class="op">$</span><span class="va">weights_visit</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">weights_surv</span><span class="op">$</span><span class="va">weights_visit</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colSums</a></span><span class="op">(</span><span class="va">weights_surv</span><span class="op">$</span><span class="va">risk_set</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">#&gt;      visit1 visit2 visit3 visit4 visit5</span></span>
-<span><span class="co">#&gt; [1,]  0.783  0.646  0.534  0.454  0.254</span></span>
-<span><span class="co">#&gt; [2,]  1.435     NA     NA     NA     NA</span></span>
-<span><span class="co">#&gt; [3,]  0.798     NA     NA     NA     NA</span></span>
-<span><span class="co">#&gt; [4,]  1.060  0.624     NA     NA     NA</span></span>
-<span><span class="co">#&gt; [5,]  0.530  0.329     NA     NA     NA</span></span>
-<span><span class="co">#&gt; [6,]  1.055  0.873  0.694     NA     NA</span></span></code></pre>
+<span><span class="co">#&gt; [1,]  0.781  0.641  0.529  0.445  0.249</span></span>
+<span><span class="co">#&gt; [2,]  1.426     NA     NA     NA     NA</span></span>
+<span><span class="co">#&gt; [3,]  0.795     NA     NA     NA     NA</span></span>
+<span><span class="co">#&gt; [4,]  1.059  0.622     NA     NA     NA</span></span>
+<span><span class="co">#&gt; [5,]  0.529  0.327     NA     NA     NA</span></span>
+<span><span class="co">#&gt; [6,]  1.046  0.863  0.681     NA     NA</span></span>
+<span><span class="co">#&gt; visit1 visit2 visit3 visit4 visit5</span></span>
+<span><span class="co">#&gt;   1000    809    659    551    453</span></span></code></pre>
 <ul>
 <li>
 <code>weights_visit</code> has one row per person and one column per
-visit. Column j is the posterior mean of the cumulative treatment weight
-through visit j multiplied by the cumulative censoring weight through
-interval j. This is the weight for that person’s row for interval j. It
-is <code>NA</code> after a person stops being followed.</li>
+visit. Column j is the ratio of the posterior mean cumulative numerator
+probability to the posterior mean cumulative denominator probability
+through interval j. Treatment and remaining-uncensored probabilities are
+included inside each cumulative product. This is the weight for that
+person’s row for interval j. It is <code>NA</code> after follow-up
+ends.</li>
 <li>
 <code>bayesweight</code> returns <code>weights_visit</code> in the
 same way when there is no censoring.</li>
+<li>
+<code>risk_set</code> records which people were used in the
+treatment and censoring models at each visit. An event or censoring in j
+excludes the person after j; <code><a href="../reference/to_person_period.html">to_person_period()</a></code> also
+excludes the current censored interval from the outcome analysis.</li>
 </ul>
+<p>Writing
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msubsup><mi>N</mi><mrow><mi>i</mi><mi>j</mi></mrow><mrow><mo stretchy="false" form="prefix">(</mo><mi>s</mi><mo stretchy="false" form="postfix">)</mo></mrow></msubsup><annotation encoding="application/x-tex">N_{ij}^{(s)}</annotation></semantics></math>
+and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msubsup><mi>D</mi><mrow><mi>i</mi><mi>j</mi></mrow><mrow><mo stretchy="false" form="prefix">(</mo><mi>s</mi><mo stretchy="false" form="postfix">)</mo></mrow></msubsup><annotation encoding="application/x-tex">D_{ij}^{(s)}</annotation></semantics></math>
+for the cumulative numerator and denominator probabilities in draw s,
+the estimator is</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover><mrow><mi>S</mi><mi>W</mi></mrow><mo accent="true">̂</mo></mover><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>=</mo><mfrac><mrow><msup><mi>S</mi><mrow><mi>−</mi><mn>1</mn></mrow></msup><munder><mo>∑</mo><mi>s</mi></munder><msubsup><mi>N</mi><mrow><mi>i</mi><mi>j</mi></mrow><mrow><mo stretchy="false" form="prefix">(</mo><mi>s</mi><mo stretchy="false" form="postfix">)</mo></mrow></msubsup></mrow><mrow><msup><mi>S</mi><mrow><mi>−</mi><mn>1</mn></mrow></msup><munder><mo>∑</mo><mi>s</mi></munder><msubsup><mi>D</mi><mrow><mi>i</mi><mi>j</mi></mrow><mrow><mo stretchy="false" form="prefix">(</mo><mi>s</mi><mo stretchy="false" form="postfix">)</mo></mrow></msubsup></mrow></mfrac><mi>.</mi></mrow><annotation encoding="application/x-tex">\widehat{SW}_{ij} =
+\frac{S^{-1}\sum_s N_{ij}^{(s)}}{S^{-1}\sum_s D_{ij}^{(s)}}.</annotation></semantics></math></p>
+<p>This follows the posterior-predictive ratio in Saarela et al. (2015),
+Equation 8, and Zou et al. (2026), Equation 10. It differs from
+averaging
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>N</mi><mrow><mi>i</mi><mi>j</mi></mrow><mrow><mo stretchy="false" form="prefix">(</mo><mi>s</mi><mo stretchy="false" form="postfix">)</mo></mrow></msubsup><mi>/</mi><msubsup><mi>D</mi><mrow><mi>i</mi><mi>j</mi></mrow><mrow><mo stretchy="false" form="prefix">(</mo><mi>s</mi><mo stretchy="false" form="postfix">)</mo></mrow></msubsup></mrow><annotation encoding="application/x-tex">N_{ij}^{(s)}/D_{ij}^{(s)}</annotation></semantics></math>.
+The change also applies to end-of-study outcomes.</p>
 <p>This illustrative 2,000-iteration, single-chain run flagged some
 Geweke diagnostics. Assess convergence with longer runs and multiple
 chains before interpreting an analysis; the numbers here demonstrate the
@@ -316,14 +367,14 @@ interface.</p>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">longdat</span>, <span class="fl">8</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">#&gt;   id time event A   weights</span></span>
-<span><span class="co">#&gt; 1  1    1     0 1 0.7833557</span></span>
-<span><span class="co">#&gt; 2  1    2     0 1 0.6455403</span></span>
-<span><span class="co">#&gt; 3  1    3     0 1 0.5340512</span></span>
-<span><span class="co">#&gt; 4  1    4     0 0 0.4540980</span></span>
-<span><span class="co">#&gt; 5  1    5     0 0 0.2537309</span></span>
-<span><span class="co">#&gt; 6  4    1     0 0 1.0604666</span></span>
-<span><span class="co">#&gt; 7  4    2     1 0 0.6240790</span></span>
-<span><span class="co">#&gt; 8  5    1     0 1 0.5296022</span></span></code></pre>
+<span><span class="co">#&gt; 1  1    1     0 1 0.7814088</span></span>
+<span><span class="co">#&gt; 2  1    2     0 1 0.6406306</span></span>
+<span><span class="co">#&gt; 3  1    3     0 1 0.5293518</span></span>
+<span><span class="co">#&gt; 4  1    4     0 0 0.4448741</span></span>
+<span><span class="co">#&gt; 5  1    5     0 0 0.2485822</span></span>
+<span><span class="co">#&gt; 6  4    1     0 0 1.0587024</span></span>
+<span><span class="co">#&gt; 7  4    2     1 0 0.6218815</span></span>
+<span><span class="co">#&gt; 8  5    1     0 1 0.5285901</span></span></code></pre>
 <p>Person 1 is followed through all 5 intervals without an event. Person
 4 has their first event in interval 2 and contributes the outcomes 0, 1.
 Persons 2 and 3 are censored in interval 1 and contribute no rows.</p>
@@ -415,10 +466,10 @@ model.</li>
 <span></span>
 <span><span class="fu"><a href="../reference/summary_bayesmsm.html">summary_bayesmsm</a></span><span class="op">(</span><span class="va">model_surv</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">#&gt;                  mean         sd       2.5%      97.5%</span></span>
-<span><span class="co">#&gt; Reference   0.3191064 0.05214308  0.2192544 0.42179392</span></span>
-<span><span class="co">#&gt; Comparator  0.2048930 0.02861641  0.1518962 0.26664237</span></span>
-<span><span class="co">#&gt; RD         -0.1142134 0.06345323 -0.2311463 0.01334788</span></span>
-<span><span class="co">#&gt; RR          0.6630901 0.16409641  0.4210856 1.05889307</span></span></code></pre>
+<span><span class="co">#&gt; Reference   0.3191681 0.05019998  0.2236714 0.420414631</span></span>
+<span><span class="co">#&gt; Comparator  0.2037444 0.02760899  0.1518948 0.261821273</span></span>
+<span><span class="co">#&gt; RD         -0.1154238 0.06021608 -0.2277046 0.005209715</span></span>
+<span><span class="co">#&gt; RR          0.6569815 0.15316589  0.4269097 1.020282037</span></span></code></pre>
 <ul>
 <li>
 <code>Reference</code> and <code>Comparator</code> are the posterior
@@ -463,6 +514,14 @@ bootstrap iteration.</li>
 <div class="section level2">
 <h2 id="other-treatment-strategies">Other treatment strategies<a class="anchor" aria-label="anchor" href="#other-treatment-strategies"></a>
 </h2>
+<p>The simple model <code>event ~ factor(time) + A</code> assumes no
+additional effect of earlier treatment on the current counterfactual
+hazard after specifying current treatment. Allowing
+<code>factor(time) * A</code> lets that current-treatment effect vary
+with time; it does not relax the treatment-history assumption. When
+carryover is plausible, include lagged or cumulative treatment. Keogh et
+al. (2023), Section 4.2.1, discuss current-treatment,
+treatment-duration, and treatment-history MSMs.</p>
 <p>A strategy can change over follow-up. For example, treatment for the
 first two intervals only, compared with never treated, under a model
 that lets the treatment effect vary by interval:</p>
@@ -494,6 +553,155 @@ the final visit, the two quantiles can coincide; use
 follow-up bound.</p>
 </div>
 <div class="section level2">
+<h2 id="carryover-and-cumulative-treatment-histories">Carryover and cumulative treatment histories<a class="anchor" aria-label="anchor" href="#carryover-and-cumulative-treatment-histories"></a>
+</h2>
+<p>Here <code>lagA</code> is the treatment in the previous interval and
+<code>cumA</code> is the number of earlier treated intervals. We assume
+no treatment before the first interval. The histories are formed
+separately for each person and never cross person boundaries.</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">longdat</span> <span class="op">&lt;-</span> <span class="va">longdat</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="va">longdat</span><span class="op">$</span><span class="va">id</span>, <span class="va">longdat</span><span class="op">$</span><span class="va">time</span><span class="op">)</span>, <span class="op">]</span></span>
+<span><span class="va">longdat</span><span class="op">$</span><span class="va">lagA</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/ave.html" class="external-link">ave</a></span><span class="op">(</span><span class="va">longdat</span><span class="op">$</span><span class="va">A</span>, <span class="va">longdat</span><span class="op">$</span><span class="va">id</span>,</span>
+<span>                     FUN <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">a</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">a</span>, <span class="op">-</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">longdat</span><span class="op">$</span><span class="va">cumA</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/ave.html" class="external-link">ave</a></span><span class="op">(</span><span class="va">longdat</span><span class="op">$</span><span class="va">A</span>, <span class="va">longdat</span><span class="op">$</span><span class="va">id</span>,</span>
+<span>                     FUN <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">a</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/cumsum.html" class="external-link">cumsum</a></span><span class="op">(</span><span class="va">a</span><span class="op">)</span> <span class="op">-</span> <span class="va">a</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">model_carryover</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bayesmsm_surv.html">bayesmsm_surv</a></span><span class="op">(</span></span>
+<span>  <span class="va">event</span> <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">time</span><span class="op">)</span> <span class="op">+</span> <span class="va">A</span> <span class="op">+</span> <span class="va">lagA</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">longdat</span>, id <span class="op">=</span> <span class="st">"id"</span>, time <span class="op">=</span> <span class="st">"time"</span>, weights <span class="op">=</span> <span class="st">"weights"</span>,</span>
+<span>  reference <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>A <span class="op">=</span> <span class="fl">0</span>, lagA <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0</span>, <span class="fl">0</span>, <span class="fl">0</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  comparator <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>A <span class="op">=</span> <span class="fl">1</span>, lagA <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  horizon <span class="op">=</span> <span class="fl">4</span>, nboot <span class="op">=</span> <span class="fl">500</span>, seed <span class="op">=</span> <span class="fl">74201</span>, parallel <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
+<p>Always treated has <code>lagA = 0, 1, 1, 1</code>, because the first
+interval has no earlier treatment. The reference has zero in both
+columns throughout. A model using <code>cumA</code> instead would use
+<code>reference = list(A = 0, cumA = 0)</code> and
+<code>comparator = list(A = 1, cumA = 0:3)</code> at horizon 4. For a
+changing treatment strategy, derive its own lags and cumulative counts
+from that same strategy. <code><a href="../reference/bayesmsm_surv.html">bayesmsm_surv()</a></code> does not update
+these derived columns automatically.</p>
+<p>An exact two-visit regression example included with the package has a
+first interval risk of 0.10 for everyone. The second-interval risk is
+0.35 after an untreated first interval and 0.15 after a treated first
+interval, independently of current treatment. The true
+sustained-treatment RD is
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.9</mn><mo stretchy="false" form="prefix">(</mo><mn>0.15</mn><mo>−</mo><mn>0.35</mn><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mi>−</mi><mn>0.18</mn></mrow><annotation encoding="application/x-tex">0.9(0.15 - 0.35) = -0.18</annotation></semantics></math>.
+A model containing current and lagged treatment recovers -0.18; the
+current-treatment-only model returns zero in this balanced example.
+Correct weights do not compensate for omitting the needed history.</p>
+</div>
+<div class="section level2">
+<h2 id="simulating-treatment-confounder-feedback">Simulating treatment-confounder feedback<a class="anchor" aria-label="anchor" href="#simulating-treatment-confounder-feedback"></a>
+</h2>
+<p>The optional <code>lmodel</code> argument makes later confounders
+depend on earlier treatment. In the following example,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>L</mi><mrow><mn>1</mn><mo>,</mo><mn>2</mn></mrow></msub><mo>=</mo><mn>0.8</mn><msub><mi>A</mi><mn>1</mn></msub><mo>+</mo><mn>0.4</mn><msub><mi>L</mi><mrow><mn>1</mn><mo>,</mo><mn>1</mn></mrow></msub><mo>+</mo><msub><mi>ϵ</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">L_{1,2} = 0.8 A_1 + 0.4 L_{1,1} + \epsilon_2</annotation></semantics></math>
+with standard normal innovations. That confounder affects both the next
+treatment and the next event. The second event hazard also contains
+<code>A_prev</code>, introducing treatment carryover.</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">feedback_data</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simData.html">simData</a></span><span class="op">(</span></span>
+<span>  n <span class="op">=</span> <span class="fl">1000</span>, n_visits <span class="op">=</span> <span class="fl">2</span>, covariate_counts <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span>,</span>
+<span>  lmodel <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="cn">NULL</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A_prev"</span> <span class="op">=</span> <span class="fl">0.8</span>, <span class="st">"L1_1"</span> <span class="op">=</span> <span class="fl">0.4</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  amodel <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"(Intercept)"</span> <span class="op">=</span> <span class="fl">0</span>, <span class="st">"L1_1"</span> <span class="op">=</span> <span class="fl">0.6</span><span class="op">)</span>,</span>
+<span>                <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"(Intercept)"</span> <span class="op">=</span> <span class="fl">0</span>, <span class="st">"L1_2"</span> <span class="op">=</span> <span class="fl">0.6</span>, <span class="st">"A_prev"</span> <span class="op">=</span> <span class="fl">0.4</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  ymodel <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"(Intercept)"</span> <span class="op">=</span> <span class="op">-</span><span class="fl">2</span>, <span class="st">"L1_1"</span> <span class="op">=</span> <span class="fl">0.4</span>, <span class="st">"A"</span> <span class="op">=</span> <span class="op">-</span><span class="fl">0.3</span><span class="op">)</span>,</span>
+<span>                <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"(Intercept)"</span> <span class="op">=</span> <span class="op">-</span><span class="fl">2</span>, <span class="st">"L1_2"</span> <span class="op">=</span> <span class="fl">0.4</span>, <span class="st">"A"</span> <span class="op">=</span> <span class="op">-</span><span class="fl">0.3</span>, <span class="st">"A_prev"</span> <span class="op">=</span> <span class="op">-</span><span class="fl">0.7</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  y_type <span class="op">=</span> <span class="st">"survival"</span>, seed <span class="op">=</span> <span class="fl">715</span><span class="op">)</span></span>
+<span><span class="va">feedback_weights</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bayesweight.html">bayesweight</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">A1</span> <span class="op">~</span> <span class="va">L1_1</span>, <span class="va">A2</span> <span class="op">~</span> <span class="va">L1_2</span> <span class="op">+</span> <span class="va">A1</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">feedback_data</span>,</span>
+<span>  event <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Y1"</span>, <span class="st">"Y2"</span><span class="op">)</span>, n.chains <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>  n.iter <span class="op">=</span> <span class="fl">2000</span>, n.burnin <span class="op">=</span> <span class="fl">1000</span>, n.thin <span class="op">=</span> <span class="fl">5</span>,</span>
+<span>  seed <span class="op">=</span> <span class="fl">74201</span>, parallel <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="va">feedback_long</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/to_person_period.html">to_person_period</a></span><span class="op">(</span></span>
+<span>  <span class="va">feedback_data</span>, event <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Y1"</span>, <span class="st">"Y2"</span><span class="op">)</span>, treatment <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A1"</span>, <span class="st">"A2"</span><span class="op">)</span>,</span>
+<span>  weights <span class="op">=</span> <span class="va">feedback_weights</span><span class="op">$</span><span class="va">weights_visit</span><span class="op">)</span></span>
+<span><span class="va">feedback_long</span><span class="op">$</span><span class="va">lagA</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">feedback_long</span><span class="op">$</span><span class="va">time</span> <span class="op">==</span> <span class="fl">1</span>, <span class="fl">0</span>,</span>
+<span>                             <span class="va">feedback_data</span><span class="op">$</span><span class="va">A1</span><span class="op">[</span><span class="va">feedback_long</span><span class="op">$</span><span class="va">id</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="va">feedback_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bayesmsm_surv.html">bayesmsm_surv</a></span><span class="op">(</span></span>
+<span>  <span class="va">event</span> <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">time</span><span class="op">)</span> <span class="op">*</span> <span class="va">A</span> <span class="op">+</span> <span class="va">lagA</span> <span class="op">+</span> <span class="va">A</span><span class="op">:</span><span class="va">lagA</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">feedback_long</span>, id <span class="op">=</span> <span class="st">"id"</span>, time <span class="op">=</span> <span class="st">"time"</span>, weights <span class="op">=</span> <span class="st">"weights"</span>,</span>
+<span>  reference <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>A <span class="op">=</span> <span class="fl">0</span>, lagA <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  comparator <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>A <span class="op">=</span> <span class="fl">1</span>, lagA <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  horizon <span class="op">=</span> <span class="fl">2</span>, nboot <span class="op">=</span> <span class="fl">500</span>, seed <span class="op">=</span> <span class="fl">74201</span>, parallel <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/summary_bayesmsm.html">summary_bayesmsm</a></span><span class="op">(</span><span class="va">feedback_fit</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">#&gt;                  mean         sd       2.5%       97.5%</span></span>
+<span><span class="co">#&gt; Reference   0.2778075 0.03122743  0.2221246  0.34501726</span></span>
+<span><span class="co">#&gt; Comparator  0.1696174 0.01902245  0.1364473  0.20939538</span></span>
+<span><span class="co">#&gt; RD         -0.1081902 0.03557552 -0.1837742 -0.03897165</span></span>
+<span><span class="co">#&gt; RR          0.6178840 0.09678484  0.4503956  0.83824502</span></span></code></pre>
+<p>The second example uses a saturated treatment-history model for two
+intervals: two possible treatments in interval 1 and four possible
+histories in interval 2. This avoids assuming that marginalizing the
+conditional simulation model leaves a simple common logistic treatment
+effect. The evolving confounder belongs in the treatment model;
+adjusting for it as if it were an unaffected baseline covariate would
+change the causal question.</p>
+<p>A separate maintainer validation used 30 data sets of 2,000 people
+per scenario. The posterior-predictive weights used two independent
+worker chains with 4,000 iterations each (2,000 burn-in; thinning 5).
+The table reports weighted point estimates, with the Dirichlet weights
+at their mean; MCSE is the standard error of the mean RD across the 30
+simulated data sets.</p>
+<table class="table">
+<colgroup>
+<col width="20%">
+<col width="26%">
+<col width="26%">
+<col width="26%">
+</colgroup>
+<thead><tr class="header">
+<th>Scenario and analysis</th>
+<th align="right">True RD</th>
+<th align="right">Mean RD</th>
+<th align="right">MCSE</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>Carryover, current treatment only, known assignment weights</td>
+<td align="right">-0.1800</td>
+<td align="right">-0.0072</td>
+<td align="right">0.0041</td>
+</tr>
+<tr class="even">
+<td>Carryover, treatment history, known assignment weights</td>
+<td align="right">-0.1800</td>
+<td align="right">-0.1875</td>
+<td align="right">0.0057</td>
+</tr>
+<tr class="odd">
+<td>Feedback, treatment history, no weights</td>
+<td align="right">-0.0768</td>
+<td align="right">-0.0391</td>
+<td align="right">0.0035</td>
+</tr>
+<tr class="even">
+<td>Feedback, current treatment only, known assignment weights</td>
+<td align="right">-0.0768</td>
+<td align="right">-0.0481</td>
+<td align="right">0.0037</td>
+</tr>
+<tr class="odd">
+<td>Feedback, treatment history, known assignment weights</td>
+<td align="right">-0.0768</td>
+<td align="right">-0.0819</td>
+<td align="right">0.0041</td>
+</tr>
+<tr class="even">
+<td>Feedback, treatment history, posterior-predictive weights</td>
+<td align="right">-0.0768</td>
+<td align="right">-0.0822</td>
+<td align="right">0.0040</td>
+</tr>
+</tbody>
+</table>
+<p>The two correctly specified weighted history analyses have mean
+errors within about 1.4 Monte Carlo standard errors of the corresponding
+truths. The reproducible maintainer scripts are in <code>dev/</code> in
+the source repository and are excluded from package builds; these
+simulation runs add no CRAN build time.</p>
+</div>
+<div class="section level2">
 <h2 id="assumptions">Assumptions<a class="anchor" aria-label="anchor" href="#assumptions"></a>
 </h2>
 <ul>
@@ -502,9 +710,12 @@ follow-up bound.</p>
 <li>Sequential exchangeability for treatment and for censoring given the
 variables in the treatment and censoring models, positivity, and
 consistency.</li>
-<li>A correctly specified marginal structural model for the hazard.
-Including <code>factor(time)</code> and checking a treatment-by-time
-interaction helps.</li>
+<li>A correctly specified marginal structural model for the hazard,
+including the relevant treatment history. Time interactions alone do not
+account for carryover.</li>
+<li>Correct temporal alignment of pre-treatment confounders, treatment,
+censoring, and event ascertainment; explicit event-free risk sets in the
+assignment models.</li>
 <li>Censoring is monotone: once lost to follow-up, a person does not
 return.</li>
 </ul>
@@ -527,6 +738,15 @@ Biometrics, 71(2), 279–288. <a href="https://doi.org/10.1111/biom.12269" class
 Estimation of causal effects with repeatedly measured outcomes in a
 Bayesian framework. Statistical Methods in Medical Research, 29(9),
 2507–2519. <a href="https://doi.org/10.1177/0962280219900362" class="external-link uri">https://doi.org/10.1177/0962280219900362</a>
+</li>
+<li>Keogh, R. H., Gran, J. M., Seaman, S. R., Davies, G., &amp;
+Vansteelandt, S. (2023). Causal inference in survival analysis using
+longitudinal observational data: Sequential trials and marginal
+structural models. Statistics in Medicine, 42, 2191–2225. <a href="https://doi.org/10.1002/sim.9718" class="external-link uri">https://doi.org/10.1002/sim.9718</a>
+</li>
+<li>Zou, Y., Hu, L., Ricciuto, A., Deneau, M., &amp; Liu, K. (2026).
+Bayesian sensitivity analysis for causal estimation with time-varying
+unmeasured confounding. Statistics in Medicine, 45, e70481. <a href="https://doi.org/10.1002/sim.70481" class="external-link uri">https://doi.org/10.1002/sim.70481</a>
 </li>
 </ul>
 </div>

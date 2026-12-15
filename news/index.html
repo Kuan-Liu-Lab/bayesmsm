@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">bayesmsm</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -38,6 +38,13 @@
       <small>Source: <a href="https://github.com/Kuan-Liu-Lab/bayesmsm/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.1.1" id="bayesmsm-111">bayesmsm 1.1.1<a class="anchor" aria-label="anchor" href="#bayesmsm-111"></a></h2>
+<ul><li>Correct both weighting functions to use the ratio of posterior mean cumulative numerator and denominator probabilities (Saarela et al., 2015, Equation 8), rather than the posterior mean of draw-specific ratios. This changes weights and estimates for survival and end-of-study outcomes. Calculate probabilities in log space to avoid underflow for rare histories.</li>
+<li>Add optional per-visit <code>event</code> columns to <code><a href="../reference/bayesweight.html">bayesweight()</a></code> and <code><a href="../reference/bayesweight_cen.html">bayesweight_cen()</a></code>. Exclude units after their first event or censoring before fitting the assignment models, regardless of post-follow-up zeros or NAs. Return the fitted <code>risk_set</code> matrix and preserve subject alignment for shared predictors and later-visit variables.</li>
+<li>Document within-interval treatment timing and the assumptions made by current-treatment-only outcome models. Add consistent lagged and cumulative treatment strategies to the survival vignette.</li>
+<li>Add optional <code>lmodel</code> to <code><a href="../reference/simData.html">simData()</a></code> for Gaussian covariates depending on past treatment and covariates. Add carryover and treatment-confounder feedback simulation scenarios and regression checks without expensive CRAN examples.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.1.0" id="bayesmsm-110">bayesmsm 1.1.0<a class="anchor" aria-label="anchor" href="#bayesmsm-110"></a></h2>
 <ul><li>Add <code><a href="../reference/bayesmsm_surv.html">bayesmsm_surv()</a></code> for discrete-time survival marginal structural models fitted by weighted pooled logistic regression. It reports cumulative risks, risk differences, and risk ratios at a specified horizon, bootstrap risk curves, and model coefficients. <code>method = "coxph"</code> is reserved for a future implementation and currently gives an explicit error.</li>

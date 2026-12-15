@@ -4,12 +4,22 @@ the event indicator, treatment and censoring) into person-period format (one row
 unit per visit interval at risk), as required by bayesmsm_surv. A unit contributes
 rows from visit 1 up to and including the visit of its first event, or up to the last
 visit before it is censored or its event indicator is missing. For example, a unit whose
-first event occurs at visit 3 contributes three rows with event = 0, 0, 1."><meta property="og:description" content="This function reshapes a wide data set (one row per unit, one column per visit for
+first event occurs at visit 3 contributes three rows with event = 0, 0, 1.
+Supply the same event columns to bayesweight() or bayesweight_cen() before
+reshaping, so post-event measurements are excluded from the weight models too.
+The interval ordering is covariates, treatment, censoring, then event assessment.
+Treatment recorded after an event assessment must be shifted to the interval
+whose outcome it precedes; reshaping does not infer or change temporal alignment."><meta property="og:description" content="This function reshapes a wide data set (one row per unit, one column per visit for
 the event indicator, treatment and censoring) into person-period format (one row per
 unit per visit interval at risk), as required by bayesmsm_surv. A unit contributes
 rows from visit 1 up to and including the visit of its first event, or up to the last
 visit before it is censored or its event indicator is missing. For example, a unit whose
-first event occurs at visit 3 contributes three rows with event = 0, 0, 1."></head><body>
+first event occurs at visit 3 contributes three rows with event = 0, 0, 1.
+Supply the same event columns to bayesweight() or bayesweight_cen() before
+reshaping, so post-event measurements are excluded from the weight models too.
+The interval ordering is covariates, treatment, censoring, then event assessment.
+Treatment recorded after an event assessment must be shifted to the interval
+whose outcome it precedes; reshaping does not infer or change temporal alignment."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -17,7 +27,7 @@ first event occurs at visit 3 contributes three rows with event = 0, 0, 1."></he
 
     <a class="navbar-brand me-2" href="../index.html">bayesmsm</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -55,7 +65,12 @@ the event indicator, treatment and censoring) into person-period format (one row
 unit per visit interval at risk), as required by <code>bayesmsm_surv</code>. A unit contributes
 rows from visit 1 up to and including the visit of its first event, or up to the last
 visit before it is censored or its event indicator is missing. For example, a unit whose
-first event occurs at visit 3 contributes three rows with event = 0, 0, 1.</p>
+first event occurs at visit 3 contributes three rows with event = 0, 0, 1.
+Supply the same event columns to <code><a href="bayesweight.html">bayesweight()</a></code> or <code><a href="bayesweight_cen.html">bayesweight_cen()</a></code> before
+reshaping, so post-event measurements are excluded from the weight models too.
+The interval ordering is covariates, treatment, censoring, then event assessment.
+Treatment recorded after an event assessment must be shifted to the interval
+whose outcome it precedes; reshaping does not infer or change temporal alignment.</p>
     </div>
 
     <div class="section level2">

@@ -161,6 +161,24 @@ The exponentiated treatment coefficient is an interval event odds ratio,
 not a hazard ratio. Raw model coefficients are stored in `coefficients`;
 the reported causal contrasts are risk differences and risk ratios.
 
+Using only current treatment in `ymodel` assumes that earlier treatment
+has no additional effect on the current counterfactual hazard. A
+treatment-by-time interaction does not relax that treatment-history
+assumption. For carryover, create lagged or cumulative treatment columns
+and include them in `ymodel`. Set every treatment-history column
+coherently in both strategy lists; the function does not derive lagged
+or cumulative columns from a strategy's `A`. For example, with no
+treatment before baseline and horizon 3, never treated is
+`list(A = 0, lagA = c(0, 0, 0))` and always treated is
+`list(A = 1, lagA = c(0, 1, 1))`.
+
+Treatment must precede the outcome it is used to predict. The supplied
+simulation and reshaping conventions order covariates, treatment,
+censoring, and event ascertainment within each interval. If treatment is
+decided after the event assessment at a visit, align the previous
+treatment with the current event and align the assignment weights and
+confounders to that treatment time.
+
 ## Examples
 
 ``` r
