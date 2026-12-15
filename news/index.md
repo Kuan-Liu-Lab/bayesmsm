@@ -1,5 +1,36 @@
 # Changelog
 
+## bayesmsm 1.1.0
+
+- Add
+  [`bayesmsm_surv()`](https://kuan-liu-lab.github.io/bayesmsm/reference/bayesmsm_surv.md)
+  for discrete-time survival marginal structural models fitted by
+  weighted pooled logistic regression. It reports cumulative risks, risk
+  differences, and risk ratios at a specified horizon, bootstrap risk
+  curves, and model coefficients. `method = "coxph"` is reserved for a
+  future implementation and currently gives an explicit error.
+- Return cumulative posterior mean weights through each visit as
+  `weights_visit` from
+  [`bayesweight()`](https://kuan-liu-lab.github.io/bayesmsm/reference/bayesweight.md)
+  and
+  [`bayesweight_cen()`](https://kuan-liu-lab.github.io/bayesmsm/reference/bayesweight_cen.md),
+  alongside the existing `weights`.
+- Add
+  [`to_person_period()`](https://kuan-liu-lab.github.io/bayesmsm/reference/to_person_period.md)
+  to attach interval weights and end follow-up at the first event,
+  censoring, or unobserved interval.
+- Support monotone post-event missingness in
+  [`bayesweight()`](https://kuan-liu-lab.github.io/bayesmsm/reference/bayesweight.md)
+  and include RR in
+  [`plot_est_box()`](https://kuan-liu-lab.github.io/bayesmsm/reference/plot_est_box.md)
+  when the output has no OR column.
+- Add `simData(y_type = "survival")`, survival regression tests, and a
+  vignette whose example code is not evaluated during package builds.
+- Warn about horizons outside the specified follow-up quantiles and
+  unsupported treatment strategies. The default remains
+  `horizon_quantiles = c(0.25, 0.75)`; use `c(0, 0.75)` to check only
+  the upper follow-up bound.
+
 ## bayesmsm 1.0.1
 
 - Install JAGS 5 before R dependencies in the GitHub Pages workflow,

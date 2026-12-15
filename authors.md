@@ -16,12 +16,12 @@ Source:
 
 Liu K, Yan X, Urner M (2026). *bayesmsm: Fitting Bayesian Marginal
 Structural Models for Longitudinal Observational Data*. R package
-version 1.0.1, <https://github.com/Kuan-Liu-Lab/bayesmsm>.
+version 1.1.0, <https://github.com/Kuan-Liu-Lab/bayesmsm>.
 
     @Manual{,
       title = {bayesmsm: Fitting Bayesian Marginal Structural Models for Longitudinal Observational Data},
       author = {Kuan Liu and Xiao Yan and Martin Urner},
       year = {2026},
-      note = {R package version 1.0.1},
+      note = {R package version 1.1.0},
       url = {https://github.com/Kuan-Liu-Lab/bayesmsm},
     }

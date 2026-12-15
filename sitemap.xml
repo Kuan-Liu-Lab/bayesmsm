@@ -4,11 +4,13 @@
 <url><loc>https://kuan-liu-lab.github.io/bayesmsm/LICENSE.html</loc></url>
 <url><loc>https://kuan-liu-lab.github.io/bayesmsm/articles/bayesmsm-censoring.html</loc></url>
 <url><loc>https://kuan-liu-lab.github.io/bayesmsm/articles/bayesmsm-nocensoring.html</loc></url>
+<url><loc>https://kuan-liu-lab.github.io/bayesmsm/articles/bayesmsm-survival.html</loc></url>
 <url><loc>https://kuan-liu-lab.github.io/bayesmsm/articles/index.html</loc></url>
 <url><loc>https://kuan-liu-lab.github.io/bayesmsm/authors.html</loc></url>
 <url><loc>https://kuan-liu-lab.github.io/bayesmsm/index.html</loc></url>
 <url><loc>https://kuan-liu-lab.github.io/bayesmsm/news/index.html</loc></url>
 <url><loc>https://kuan-liu-lab.github.io/bayesmsm/reference/bayesmsm.html</loc></url>
+<url><loc>https://kuan-liu-lab.github.io/bayesmsm/reference/bayesmsm_surv.html</loc></url>
 <url><loc>https://kuan-liu-lab.github.io/bayesmsm/reference/bayesweight.html</loc></url>
 <url><loc>https://kuan-liu-lab.github.io/bayesmsm/reference/bayesweight_cen.html</loc></url>
 <url><loc>https://kuan-liu-lab.github.io/bayesmsm/reference/calculate_effect.html</loc></url>
@@ -18,5 +20,6 @@
 <url><loc>https://kuan-liu-lab.github.io/bayesmsm/reference/plot_est_box.html</loc></url>
 <url><loc>https://kuan-liu-lab.github.io/bayesmsm/reference/simData.html</loc></url>
 <url><loc>https://kuan-liu-lab.github.io/bayesmsm/reference/summary_bayesmsm.html</loc></url>
+<url><loc>https://kuan-liu-lab.github.io/bayesmsm/reference/to_person_period.html</loc></url>
 </urlset>
 

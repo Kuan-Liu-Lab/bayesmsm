@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">bayesmsm</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.0.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -20,6 +20,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/bayesmsm-censoring.html">`bayesmsm` for longitudinal data with informative right-censoring</a></li>
     <li><a class="dropdown-item" href="../articles/bayesmsm-nocensoring.html">`bayesmsm` for longitudinal data without right-censoring</a></li>
+    <li><a class="dropdown-item" href="../articles/bayesmsm-survival.html">`bayesmsm` for discrete-time survival outcomes</a></li>
   </ul></li>
 <li class="active nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -37,6 +38,15 @@
       <small>Source: <a href="https://github.com/Kuan-Liu-Lab/bayesmsm/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.1.0" id="bayesmsm-110">bayesmsm 1.1.0<a class="anchor" aria-label="anchor" href="#bayesmsm-110"></a></h2>
+<ul><li>Add <code><a href="../reference/bayesmsm_surv.html">bayesmsm_surv()</a></code> for discrete-time survival marginal structural models fitted by weighted pooled logistic regression. It reports cumulative risks, risk differences, and risk ratios at a specified horizon, bootstrap risk curves, and model coefficients. <code>method = "coxph"</code> is reserved for a future implementation and currently gives an explicit error.</li>
+<li>Return cumulative posterior mean weights through each visit as <code>weights_visit</code> from <code><a href="../reference/bayesweight.html">bayesweight()</a></code> and <code><a href="../reference/bayesweight_cen.html">bayesweight_cen()</a></code>, alongside the existing <code>weights</code>.</li>
+<li>Add <code><a href="../reference/to_person_period.html">to_person_period()</a></code> to attach interval weights and end follow-up at the first event, censoring, or unobserved interval.</li>
+<li>Support monotone post-event missingness in <code><a href="../reference/bayesweight.html">bayesweight()</a></code> and include RR in <code><a href="../reference/plot_est_box.html">plot_est_box()</a></code> when the output has no OR column.</li>
+<li>Add <code>simData(y_type = "survival")</code>, survival regression tests, and a vignette whose example code is not evaluated during package builds.</li>
+<li>Warn about horizons outside the specified follow-up quantiles and unsupported treatment strategies. The default remains <code>horizon_quantiles = c(0.25, 0.75)</code>; use <code>c(0, 0.75)</code> to check only the upper follow-up bound.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.0.1" id="bayesmsm-101">bayesmsm 1.0.1<a class="anchor" aria-label="anchor" href="#bayesmsm-101"></a></h2>
 <ul><li><p>Install JAGS 5 before R dependencies in the GitHub Pages workflow, verify the linked JAGS runtime, and run the package tests before building the site. Document JAGS as a system dependency and explain the current installation requirements.</p></li>

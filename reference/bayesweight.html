@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">bayesmsm</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.0.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -20,6 +20,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/bayesmsm-censoring.html">`bayesmsm` for longitudinal data with informative right-censoring</a></li>
     <li><a class="dropdown-item" href="../articles/bayesmsm-nocensoring.html">`bayesmsm` for longitudinal data without right-censoring</a></li>
+    <li><a class="dropdown-item" href="../articles/bayesmsm-survival.html">`bayesmsm` for discrete-time survival outcomes</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -65,7 +66,7 @@
 
 
 <dt id="arg-data">data<a class="anchor" aria-label="anchor" href="#arg-data"></a></dt>
-<dd><p>A data set in the form of a data frame containing the variables in "trtmodel.list". This must be a wide data set with exactly one row per unit.</p></dd>
+<dd><p>A data set in the form of a data frame containing the variables in "trtmodel.list". This must be a wide data set with exactly one row per unit. Measurements after a first event may be `NA`; follow-up must be monotone.</p></dd>
 
 
 <dt id="arg-n-chains">n.chains<a class="anchor" aria-label="anchor" href="#arg-n-chains"></a></dt>
@@ -94,7 +95,11 @@
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A list of the calculated weights and the JAGS model, where `weights` is a vector of posterior mean weights, computed by taking the average of the weights across all MCMC iterations and `model_string` is a character of the JAGS model based on the input of `trtmodel.list`.</p>
+    <p>A list containing `weights`, the posterior mean cumulative weights
+  through the last visit; `weights_visit`, a matrix with one row per unit and
+  one column per visit, containing posterior means of cumulative weights
+  through that visit; and `model_string`, the generated JAGS model.
+  The last column of `weights_visit` equals `weights`.</p>
     </div>
 
     <div class="section level2">

@@ -4,6 +4,9 @@
 
 - [`bayesmsm()`](https://kuan-liu-lab.github.io/bayesmsm/reference/bayesmsm.md)
   : Bayesian Marginal Structural Model Bootstrap Estimation
+- [`bayesmsm_surv()`](https://kuan-liu-lab.github.io/bayesmsm/reference/bayesmsm_surv.md)
+  : Bayesian Marginal Structural Model for Discrete-Time Survival
+  Outcomes
 - [`bayesweight()`](https://kuan-liu-lab.github.io/bayesmsm/reference/bayesweight.md)
   : Bayesian Treatment Effect Weight Estimation Using JAGS
 - [`bayesweight_cen()`](https://kuan-liu-lab.github.io/bayesmsm/reference/bayesweight_cen.md)
@@ -21,3 +24,6 @@
   : Generate synthetic longitudinal data with optional right-censoring
 - [`summary_bayesmsm()`](https://kuan-liu-lab.github.io/bayesmsm/reference/summary_bayesmsm.md)
   : Summary function to generate result table from bayesmsm
+- [`to_person_period()`](https://kuan-liu-lab.github.io/bayesmsm/reference/to_person_period.md)
+  : Convert wide longitudinal data to person-period format for
+  discrete-time survival

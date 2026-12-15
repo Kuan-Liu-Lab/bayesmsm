@@ -113,6 +113,43 @@ model <- bayesmsm(
 summary_bayesmsm(model)
 ```
 
+## Discrete-time survival outcomes
+
+[`bayesmsm_surv()`](https://kuan-liu-lab.github.io/bayesmsm/reference/bayesmsm_surv.md)
+fits a weighted pooled logistic survival model and reports cumulative
+risks, RD, and RR at `horizon`. `weights_visit` supplies cumulative
+weights for each interval, and
+[`to_person_period()`](https://kuan-liu-lab.github.io/bayesmsm/reference/to_person_period.md)
+ends follow-up at the first event or censoring. For example, with
+randomized treatment and unit weights:
+
+``` r
+
+survdata <- simData(
+  n = 200, n_visits = 2,
+  amodel = list(c("(Intercept)" = 0), c("(Intercept)" = 0)),
+  ymodel = list(c("(Intercept)" = -2, "A" = -0.5),
+                c("(Intercept)" = -2, "A" = -0.5)),
+  y_type = "survival", seed = 123
+)
+longdata <- to_person_period(survdata, event = c("Y1", "Y2"),
+                             treatment = c("A1", "A2"))
+survmodel <- bayesmsm_surv(
+  event ~ factor(time) + A, data = longdata, id = "id", time = "time",
+  reference = 0, comparator = 1, horizon = 2,
+  nboot = 100, seed = 123, parallel = FALSE
+)
+summary_bayesmsm(survmodel)
+```
+
+For observational data and informative censoring, use the
+interval-specific weights demonstrated in
+[`vignette("bayesmsm-survival", package = "bayesmsm")`](https://kuan-liu-lab.github.io/bayesmsm/articles/bayesmsm-survival.md).
+The default horizon warning uses follow-up quantiles `c(0.25, 0.75)`;
+set `horizon_quantiles = c(0, 0.75)` to check only the upper follow-up
+bound. `method = "coxph"` is reserved and currently reports “not yet
+implemented”.
+
 # License
 
 This package is licensed under the MIT License. See the LICENSE file for
@@ -127,7 +164,7 @@ Please cite our software using:
   title = {bayesmsm: Fitting Bayesian Marginal Structural Models for Longitudinal Observational Data},
   author = {Kuan Liu and Xiao Yan and Martin Urner},
   year = {2026},
-  note = {R package version 1.0.1},
+  note = {R package version 1.1.0},
   url = {https://kuan-liu-lab.github.io/bayesmsm/},
 }
 ```

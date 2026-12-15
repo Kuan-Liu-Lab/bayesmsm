@@ -35,7 +35,8 @@ bayesweight(
 
   A data set in the form of a data frame containing the variables in
   "trtmodel.list". This must be a wide data set with exactly one row per
-  unit.
+  unit. Measurements after a first event may be \`NA\`; follow-up must
+  be monotone.
 
 - n.chains:
 
@@ -69,10 +70,11 @@ bayesweight(
 
 ## Value
 
-A list of the calculated weights and the JAGS model, where \`weights\`
-is a vector of posterior mean weights, computed by taking the average of
-the weights across all MCMC iterations and \`model_string\` is a
-character of the JAGS model based on the input of \`trtmodel.list\`.
+A list containing \`weights\`, the posterior mean cumulative weights
+through the last visit; \`weights_visit\`, a matrix with one row per
+unit and one column per visit, containing posterior means of cumulative
+weights through that visit; and \`model_string\`, the generated JAGS
+model. The last column of \`weights_visit\` equals \`weights\`.
 
 ## Examples
 
